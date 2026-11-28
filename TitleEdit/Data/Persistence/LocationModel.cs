@@ -11,13 +11,13 @@ namespace TitleEdit.Data.Persistence
     // Could seperate these into title screen and character select but I kinda want to allow users to easily convert between the two maybe (also am lazy)
     public struct LocationModel
     {
-        public const int CURRENT_VERSION = 6;
+        public const int CurrentVersion = 6;
         // Festival count post 7.4
-        public const int FESTIVAL_COUNT = 8;
+        public const int FestivalCount = 8;
         // Festival count pre 7.4
-        public const int OLD_FESTIVAL_COUNT = 4;
+        public const int OldFestivalCount = 4;
 
-        public int Version = CURRENT_VERSION;
+        public int Version = CurrentVersion;
         public LocationType LocationType = LocationType.TitleScreen;
         public TitleScreenLogo TitleScreenLogo = TitleScreenLogo.Dawntrail;
         public string TerritoryPath = ""; // TODO: Why am I even saving both
@@ -27,8 +27,8 @@ namespace TitleEdit.Data.Persistence
         public Vector3 Position;
         public Vector3 CameraPosition;
         public float Rotation;
-        public float Yaw;   // side
-        public float Roll;  // roll
+        public float Yaw; // side
+        public float Roll; // roll
         public float Pitch; // up/down
         public float Fov = 1;
         public byte WeatherId;
@@ -42,7 +42,7 @@ namespace TitleEdit.Data.Persistence
         public Dictionary<ulong, short> VfxTriggerIndexes = [];
         // Used to be an uint[], the converter converts those to Festival struct that is made out of 2 ushort
         [JsonConverter(typeof(FestivalJsonConverter))]
-        public Festival[] Festivals = new Festival[FESTIVAL_COUNT];
+        public Festival[] Festivals = new Festival[FestivalCount];
         public bool SaveLayout = false;
         public bool UseVfx = true;
         public bool SaveHousing = true;
@@ -57,6 +57,10 @@ namespace TitleEdit.Data.Persistence
         public List<HousingPlotModel>? Plots = null;
         public HousingEstateModel? Estate = null;
 
+        public AnimationModel Animation = new()
+        {
+            AnimationType = AnimationType.Unspecified
+        };
         // Only set when used with a preset
         [NonSerialized]
         public CameraFollowMode CameraFollowMode = CameraFollowMode.Inherit;
@@ -69,6 +73,8 @@ namespace TitleEdit.Data.Persistence
         [NonSerialized]
         public List<NpcModel>? Npcs = null;
 
-        public LocationModel() { }
+        public LocationModel()
+        {
+        }
     }
 }

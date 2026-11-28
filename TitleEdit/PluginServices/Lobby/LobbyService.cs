@@ -49,6 +49,7 @@ namespace TitleEdit.PluginServices.Lobby
         // Should reload character select scene
         private bool resetCharacterSelectScene = false;
 
+        private bool loadingScene = false;
 
         // last and current LobbyUiStage, enum made based on my observation
         private LobbyUiStage lastLobbyUiStage = 0;
@@ -117,9 +118,11 @@ namespace TitleEdit.PluginServices.Lobby
             HookSong();
             HookUi();
             HookNpcs();
+            HookAnimation();
 
             InitTitle();
             EnableHooks();
+
             Services.Framework.Update += Tick;
             if (CurrentCharacter != null)
             {
@@ -189,6 +192,7 @@ namespace TitleEdit.PluginServices.Lobby
         {
             try
             {
+                loadingScene = true;
                 Services.Log.Debug($"Loading Scene {LobbyType}");
                 Services.Log.Debug($"[CreateSceneDetour] {territoryPath} {territoryId} {p3} {layerFilterKey} {festivals:X} {p6} {contentFinderConditionId}");
                 if (LobbyType is GameLobbyType.Title or GameLobbyType.CharaSelect)
@@ -256,7 +260,8 @@ namespace TitleEdit.PluginServices.Lobby
                 }
 
                 return createSceneHook.Original(territoryPath, territoryId, p3, layerFilterKey, festivals, p6, contentFinderConditionId);
-            } finally
+            }
+            finally
             {
                 lastSceneType = LobbyType;
                 loadingLobbyType = GameLobbyType.None;
@@ -329,6 +334,34 @@ namespace TitleEdit.PluginServices.Lobby
                 }
 
                 lastLobbyUiStage = LobbyUiStage;
+            }
+        }
+
+        public void AttemptReloadCharacterSelectForCharacter(ulong? contentId)
+        {
+            if (CurrentLobbyMap == GameLobbyType.CharaSelect &&
+                CurrentContentId != 0 &&
+                (
+                    CurrentContentId == contentId ||
+                    Services.ConfigurationService.GetCharacterDisplayOverride(CurrentContentId) == null
+                )
+               )
+            {
+                ReloadCharacterSelect();
+            }
+        }
+
+        public void AttemptReloadAnimationForCharacter(ulong? contentId)
+        {
+            if (CurrentLobbyMap == GameLobbyType.CharaSelect &&
+                CurrentContentId != 0 &&
+                (
+                    CurrentContentId == contentId ||
+                    Services.ConfigurationService.GetCharacterAnimationOverride(CurrentContentId) == null
+                )
+               )
+            {
+                Animate();
             }
         }
 

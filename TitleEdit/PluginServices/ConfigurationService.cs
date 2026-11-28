@@ -13,7 +13,7 @@ namespace TitleEdit.PluginServices;
 [Serializable]
 public class ConfigurationService
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
 
     public bool TrackPlayerLocation = false;
     public bool PeriodicSaving = true;
@@ -36,6 +36,11 @@ public class ConfigurationService
         Type = CharacterDisplayType.Preset,
         PresetPath = "?/AetherialSea.json"
     };
+
+    /// <remarks>
+    /// Replaced by <see cref="CharacterOverrides"/>
+    /// </remarks>
+    [Obsolete]
     public List<KeyValuePair<ulong, CharacterDisplayTypeOption>> DisplayTypeOverrides = [];
 
     public TitleDisplayTypeOption TitleDisplayTypeOption = new()
@@ -62,6 +67,10 @@ public class ConfigurationService
     public bool SeasonalEasterEggs = true;
     public bool HideBuiltInPresets = false;
     public bool HideVanillaPresets = false;
+    public AnimationModel Animation = new();
+    public bool OverridePresetAnimation = false;
+    public List<KeyValuePair<ulong, (CharacterDisplayTypeOption, AnimationModel)>> CharacterOverrides = [];
+
     [NonSerialized]
     public bool IgnoreSeasonalDateCheck = false;
 
@@ -83,6 +92,30 @@ public class ConfigurationService
 
         configurationService.filePath = filePath;
         return configurationService;
+    }
+
+    public (CharacterDisplayTypeOption, AnimationModel)? GetCharacterOverride(ulong contentId)
+    {
+        var index = CharacterOverrides.FindIndex(displayOverride => displayOverride.Key == contentId);
+        if (index != -1)
+            return CharacterOverrides[index].Value;
+        return null;
+    }
+
+    public CharacterDisplayTypeOption? GetCharacterDisplayOverride(ulong contentId)
+    {
+        var displayOverride = GetCharacterOverride(contentId);
+        if (displayOverride != null && displayOverride?.Item1.Type != CharacterDisplayType.Unspecified)
+            return displayOverride!.Value.Item1;
+        return null;
+    }
+
+    public AnimationModel? GetCharacterAnimationOverride(ulong contentId)
+    {
+        var displayOverride = GetCharacterOverride(contentId);
+        if (displayOverride != null && displayOverride?.Item2.AnimationType != AnimationType.Unspecified)
+            return displayOverride!.Value.Item2;
+        return null;
     }
 
     public void Save()

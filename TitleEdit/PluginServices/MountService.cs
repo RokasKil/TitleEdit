@@ -12,7 +12,6 @@ namespace TitleEdit.PluginServices
 {
     public class MountService : AbstractService
     {
-        private const int MountBitmaskArraySize = 37;
         public IReadOnlySet<uint> Mounts => mounts;
         private HashSet<uint> mounts = [];
 

@@ -25,7 +25,7 @@ namespace TitleEdit.PluginServices
 {
     public class LocationService : AbstractService
     {
-        private readonly static Regex FileNameRegex = new("^([A-F0-9]{16})\\.json$", RegexOptions.IgnoreCase);
+        private static readonly Regex FileNameRegex = new("^([A-F0-9]{16})\\.json$", RegexOptions.IgnoreCase);
 
         //Move this to a different service?
         public unsafe ushort TimeOffset
@@ -354,9 +354,9 @@ namespace TitleEdit.PluginServices
 
         public void Validate(LocationModel locationModel)
         {
-            if (locationModel.Version != LocationModel.CURRENT_VERSION)
+            if (locationModel.Version != LocationModel.CurrentVersion)
             {
-                throw new($"Location Version is not valid {LocationModel.CURRENT_VERSION}");
+                throw new($"Location Version is not valid {LocationModel.CurrentVersion}");
             }
 
             if (locationModel.TitleScreenOverride == null)
@@ -376,9 +376,9 @@ namespace TitleEdit.PluginServices
                     throw new($"Location has both plot and estate data defined");
                 }
 
-                if (locationModel.Festivals != null && locationModel.Festivals.Length != LocationModel.FESTIVAL_COUNT)
+                if (locationModel.Festivals != null && locationModel.Festivals.Length != LocationModel.FestivalCount)
                 {
-                    throw new($"Location has an invalid festival count {locationModel.Festivals.Length}, should be {LocationModel.FESTIVAL_COUNT}");
+                    throw new($"Location has an invalid festival count {locationModel.Festivals.Length}, should be {LocationModel.FestivalCount}");
                 }
             }
             else if (!locationModel.TitleScreenOverride.IsInAvailableExpansion())

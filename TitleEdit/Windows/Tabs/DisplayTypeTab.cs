@@ -78,17 +78,23 @@ namespace TitleEdit.Windows.Tabs
             DrawSelectPresetCombo($"Global character setting", Services.ConfigurationService.GlobalDisplayType, (result) =>
             {
                 Services.ConfigurationService.GlobalDisplayType = result;
-
-                unsafe
-                {
-                    if (Services.LobbyService.CurrentLobbyMap == GameLobbyType.CharaSelect &&
-                        Services.LobbyService.CurrentContentId != 0 &&
-                        !Services.ConfigurationService.DisplayTypeOverrides.Exists(displayOverride => displayOverride.Key == Services.LobbyService.CurrentContentId))
-                    {
-                        Services.LobbyService.ReloadCharacterSelect();
-                    }
-                }
+                Services.LobbyService.AttemptReloadCharacterSelectForCharacter(null);
             });
+
+            // Animation
+            if (GuiUtils.DrawAnimationControls($"Emote", ref Services.ConfigurationService.Animation, false,
+                    "You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing"
+                ))
+            {
+                Services.ConfigurationService.Save();
+                Services.LobbyService.AttemptReloadAnimationForCharacter(null);
+            }
+
+            if (ImGui.Checkbox($"Override preset emote setting", ref Services.ConfigurationService.OverridePresetAnimation))
+            {
+                Services.ConfigurationService.Save();
+                Services.LobbyService.AttemptReloadAnimationForCharacter(null);
+            }
 
 
             if (GuiUtils.Combo($"Camera follow mode", ref Services.ConfigurationService.CameraFollowMode, filter: (mode) => mode != CameraFollowMode.Inherit))
@@ -98,8 +104,15 @@ namespace TitleEdit.Windows.Tabs
 
             ImGui.Separator();
             ImGui.TextUnformatted("Character overrides");
-            var usedIds = new HashSet<ulong>(Services.ConfigurationService.DisplayTypeOverrides.Count);
-            var tableHeight = MathF.Max(1f, MathF.Min(8f, Services.ConfigurationService.DisplayTypeOverrides.Count) * (ImGui.CalcTextSize(" ").Y + ImGui.GetStyle().CellPadding.Y * 2 + ImGui.GetStyle().FramePadding.Y * 2));
+            var usedIds = new HashSet<ulong>(Services.ConfigurationService.CharacterOverrides.Count);
+            var displayRowCount = 0;
+            foreach (var entry in Services.ConfigurationService.CharacterOverrides)
+            {
+                displayRowCount = Math.Min(8, displayRowCount + GuiUtils.CountAnimationControlCount(entry.Value.Item2) + 1);
+                if (displayRowCount == 8) break;
+            }
+
+            var tableHeight = MathF.Max(1f, displayRowCount * (ImGui.CalcTextSize(" ").Y + ImGui.GetStyle().CellPadding.Y * 2 + ImGui.GetStyle().FramePadding.Y * 2));
 
             using (var table = ImRaii.Table($"Display Type Overrides", 4, ImGuiTableFlags.ScrollY, new(0, tableHeight)))
             {
@@ -110,10 +123,10 @@ namespace TitleEdit.Windows.Tabs
                     ImGui.TableSetupColumn("3", ImGuiTableColumnFlags.WidthFixed);
                     //Empty column for setting scroll bar spacing
                     ImGui.TableSetupColumn("scrollbar_spacing", ImGuiTableColumnFlags.WidthFixed, ImGui.GetStyle().ScrollbarSize);
-                    for (int i = 0; i < Services.ConfigurationService.DisplayTypeOverrides.Count; i++)
+                    for (int i = 0; i < Services.ConfigurationService.CharacterOverrides.Count; i++)
                     {
                         using var id = ImRaii.PushId(i);
-                        var entry = Services.ConfigurationService.DisplayTypeOverrides[i];
+                        var entry = Services.ConfigurationService.CharacterOverrides[i];
                         usedIds.Add(entry.Key);
                         ImGui.TableNextColumn();
                         var label = Services.CharactersService.Characters.TryGetValue(entry.Key, out var charName) ? charName : entry.Key.ToString("X");
@@ -121,34 +134,28 @@ namespace TitleEdit.Windows.Tabs
                         ImGui.TableNextColumn();
 
                         ImGui.SetNextItemWidth(16f * ImGui.GetFontSize());
-                        DrawSelectPresetCombo($"##Character override", entry.Value, (result) =>
+                        DrawSelectPresetCombo("Location", entry.Value.Item1, (result) =>
                         {
-                            Services.ConfigurationService.DisplayTypeOverrides[i] = new(entry.Key, result);
-                            unsafe
-                            {
-                                if (Services.LobbyService.CurrentLobbyMap == GameLobbyType.CharaSelect &&
-                                    Services.LobbyService.CurrentContentId != 0 &&
-                                    entry.Key == Services.LobbyService.CurrentContentId)
-                                {
-                                    Services.LobbyService.ReloadCharacterSelect();
-                                }
-                            }
-                        });
+                            Services.ConfigurationService.CharacterOverrides[i] = new(entry.Key, (result, entry.Value.Item2));
+                            Services.LobbyService.AttemptReloadCharacterSelectForCharacter(entry.Key);
+                        }, true, true);
+
+                        entry = Services.ConfigurationService.CharacterOverrides[i];
+                        var animationModel = entry.Value.Item2;
+                        ImGui.SetNextItemWidth(16f * ImGui.GetFontSize());
+                        if (GuiUtils.DrawAnimationControls("Emote", ref animationModel, true))
+                        {
+                            Services.ConfigurationService.CharacterOverrides[i] = new(entry.Key, (entry.Value.Item1, animationModel));
+                            Services.LobbyService.AttemptReloadCharacterSelectForCharacter(entry.Key);
+                        }
+
                         ImGui.TableNextColumn();
                         if (ImGuiComponents.IconButton($"##Delete", FontAwesomeIcon.Trash))
                         {
-                            Services.ConfigurationService.DisplayTypeOverrides.RemoveRange(i, 1);
+                            Services.ConfigurationService.CharacterOverrides.RemoveRange(i, 1);
                             Services.ConfigurationService.Save();
                             i--;
-                            unsafe
-                            {
-                                if (Services.LobbyService.CurrentLobbyMap == GameLobbyType.CharaSelect &&
-                                    Services.LobbyService.CurrentContentId != 0 &&
-                                    !Services.ConfigurationService.DisplayTypeOverrides.Exists(displayOverride => displayOverride.Key == Services.LobbyService.CurrentContentId))
-                                {
-                                    Services.LobbyService.ReloadCharacterSelect();
-                                }
-                            }
+                            Services.LobbyService.AttemptReloadAnimationForCharacter(entry.Key);
                         }
 
                         ImGui.TableNextColumn();
@@ -184,7 +191,15 @@ namespace TitleEdit.Windows.Tabs
             using var disabled = ImRaii.Disabled(currentContentId == 0);
             if (ImGuiComponents.IconButton($"##New", FontAwesomeIcon.Plus))
             {
-                Services.ConfigurationService.DisplayTypeOverrides.Add(new(currentContentId, new() { Type = CharacterDisplayType.LastLocation }));
+                Services.ConfigurationService.CharacterOverrides.Add(
+                    new(
+                        currentContentId,
+                        (
+                            new() { Type = CharacterDisplayType.Unspecified },
+                            new() { AnimationType = AnimationType.Unspecified }
+                        )
+                    )
+                );
                 Services.ConfigurationService.Save();
 
                 unsafe
@@ -202,13 +217,13 @@ namespace TitleEdit.Windows.Tabs
         }
 
 
-        private void DrawSelectPresetCombo(string label, CharacterDisplayTypeOption value, Action<CharacterDisplayTypeOption> selectAction, bool showLastLocationOption = true)
+        private void DrawSelectPresetCombo(string label, CharacterDisplayTypeOption value, Action<CharacterDisplayTypeOption> selectAction, bool showLastLocationOption = true, bool showUnspecifiedOption = false)
         {
             string display;
             bool invalid = false;
-            if (value.Type == CharacterDisplayType.LastLocation)
+            if (value.Type is (CharacterDisplayType.LastLocation or CharacterDisplayType.Unspecified))
             {
-                display = "Last location";
+                display = value.Type.ToText();
             }
             else if (value.Type == CharacterDisplayType.Preset)
             {
@@ -249,20 +264,27 @@ namespace TitleEdit.Windows.Tabs
 
             GuiUtils.FilterCombo(label, display, () =>
             {
-                if (showLastLocationOption)
+                bool DisplayTypeFilterSelectable(CharacterDisplayType type, CharacterDisplayTypeOption characterDisplayTypeOption, Action<CharacterDisplayTypeOption> action)
                 {
-                    if (GuiUtils.FilterSelectable("Last location", value.Type == CharacterDisplayType.LastLocation))
+                    if (GuiUtils.FilterSelectable(type.ToText(), characterDisplayTypeOption.Type == type))
                     {
-                        selectAction.Invoke(new()
+                        action.Invoke(new()
                         {
-                            Type = CharacterDisplayType.LastLocation
+                            Type = type
                         });
                         Services.ConfigurationService.Save();
                         return true;
                     }
 
                     GuiUtils.DrawDisplayTypeTooltip(CharacterDisplayType.LastLocation);
+                    return false;
                 }
+
+                if (showLastLocationOption && DisplayTypeFilterSelectable(CharacterDisplayType.LastLocation, value, selectAction))
+                    return true;
+                if (showUnspecifiedOption && DisplayTypeFilterSelectable(CharacterDisplayType.Unspecified, value, selectAction))
+                    return true;
+
 
                 GuiUtils.FilterSeperator();
 

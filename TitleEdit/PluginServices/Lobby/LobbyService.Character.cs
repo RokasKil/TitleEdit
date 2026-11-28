@@ -72,6 +72,7 @@ namespace TitleEdit.PluginServices.Lobby
                     Services.Log.Debug($"Resetting last character rotation {lastCharacterRotation}");
                 }
 
+                ResetCharacterAnimationState(preUpdateCharacter);
                 UpdateCharacter();
             }
 
@@ -150,18 +151,16 @@ namespace TitleEdit.PluginServices.Lobby
         // When loading a new scene force all character positions to the new location to avoid some camera jank when switching selected characters
         private void SetAllCharacterPostions()
         {
-            for (int i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == 0)
-                {
+                if (entry.ContentId == 0)
                     break;
-                }
 
-                var gameObject = ClientObjectManager->GetObjectByIndex((ushort)CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex);
-                if (gameObject != null)
+                var character = ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
+                if (character != null)
                 {
-                    Services.Log.Debug($"Setting position for {(IntPtr)gameObject:X}");
-                    gameObject->SetPosition(characterSelectLocationModel.Position.X, characterSelectLocationModel.Position.Y, characterSelectLocationModel.Position.Z);
+                    Services.Log.Debug($"Setting position for {(IntPtr)character:X}");
+                    character->SetPosition(characterSelectLocationModel.Position.X, characterSelectLocationModel.Position.Y, characterSelectLocationModel.Position.Z);
                 }
             }
         }
@@ -178,19 +177,17 @@ namespace TitleEdit.PluginServices.Lobby
         // Used to reset state when unloading
         private void ResetCharacters()
         {
-            for (int i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == 0)
-                {
+                if (entry.ContentId == 0)
                     break;
-                }
 
-                var clientObjectIndex = CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex;
-                var gameObject = ClientObjectManager->GetObjectByIndex((ushort)clientObjectIndex);
-                if (gameObject != null)
+                var character = ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
+                if (character != null)
                 {
-                    gameObject->SetPosition(0, 0, 0);
-                    ((Character*)gameObject)->Mount.CreateAndSetupMount(0, 0, 0, 0, 0, 0, 0);
+                    character->SetPosition(0, 0, 0);
+                    character->Mount.CreateAndSetupMount(0, 0, 0, 0, 0, 0, 0);
+                    ResetCharacterAnimationState(character);
                 }
             }
         }
@@ -241,12 +238,10 @@ namespace TitleEdit.PluginServices.Lobby
                 return null;
             }
 
-            for (var i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == CurrentContentId)
-                {
-                    return (Character*)ClientObjectManager->GetObjectByIndex((ushort)CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex);
-                }
+                if (entry.ContentId == CurrentContentId)
+                    return ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
             }
 
             return null;
@@ -282,6 +277,9 @@ namespace TitleEdit.PluginServices.Lobby
                     {
                         SetupMount(CurrentCharacter, CurrentContentId, characterSelectLocationModel);
                     }
+
+                    if (!loadingScene)
+                        Animate();
                 }
             }
             else
@@ -294,13 +292,13 @@ namespace TitleEdit.PluginServices.Lobby
         private void SetupMount(Character* character, ulong contentId, LocationModel location)
         {
             var mount = location.Mount.LastLocationMount ? Services.LocationService.GetLocationModel(contentId).Mount : location.Mount;
-            character->Mount.CreateAndSetupMount(
-                (short)mount.MountId,
-                mount.BuddyModelTop,
-                mount.BuddyModelBody,
-                mount.BuddyModelLegs,
-                mount.BuddyStain,
-                0, 0);
+            // character->Mount.CreateAndSetupMount(
+            //     (short)mount.MountId,
+            //     mount.BuddyModelTop,
+            //     mount.BuddyModelBody,
+            //     mount.BuddyModelLegs,
+            //     mount.BuddyStain,
+            //     0, 0);
         }
     }
 }

@@ -18,15 +18,21 @@ namespace TitleEdit.PluginServices.Migration
             {
                 return null;
             }
+
             switch (configurationService.Version)
             {
                 case 0:
                     configurationService = MigrateV0(configurationService);
                     changed = true;
-                    break;
+                    goto case 1;
+                case 1:
+                    configurationService = MigrateV1(configurationService);
+                    changed = true;
+                    goto default;
                 default:
                     break;
             }
+
             return configurationService;
         }
 
@@ -36,15 +42,41 @@ namespace TitleEdit.PluginServices.Migration
             configurationService.Version = 1;
             MigrateAetherialSeaDisplayType(ref configurationService.NoCharacterDisplayType);
             MigrateAetherialSeaDisplayType(ref configurationService.GlobalDisplayType);
+#pragma warning disable CS0612 // Type or member is obsolete
             for (int i = 0; i < configurationService.DisplayTypeOverrides.Count; i++)
             {
                 var item = configurationService.DisplayTypeOverrides[i];
                 configurationService.DisplayTypeOverrides[i] = new(item.Key, MigrateAetherialSeaDisplayType(item.Value));
             }
+#pragma warning restore CS0612 // Type or member is obsolete
+
+            return configurationService;
+        }
+
+        private ConfigurationService MigrateV1(ConfigurationService configurationService)
+        {
+            Services.Log.Info($"Migrating config to v2");
+            configurationService.Version = 2;
+
+            configurationService.CharacterOverrides = [];
+#pragma warning disable CS0612 // Type or member is obsolete
+            foreach (var item in configurationService.DisplayTypeOverrides)
+            {
+                configurationService.CharacterOverrides.Add(new(
+                        item.Key,
+                        (
+                            item.Value,
+                            new() { AnimationType = AnimationType.Unspecified }
+                        )
+                    )
+                );
+            }
+#pragma warning restore CS0612 // Type or member is obsolete
             return configurationService;
         }
 
         private void MigrateAetherialSeaDisplayType(ref CharacterDisplayTypeOption option) => option = MigrateAetherialSeaDisplayType(option);
+
         private CharacterDisplayTypeOption MigrateAetherialSeaDisplayType(CharacterDisplayTypeOption option)
         {
 #pragma warning disable CS0612 // Type or member is obsolete
@@ -81,11 +113,11 @@ namespace TitleEdit.PluginServices.Migration
                         Name = "Random (custom)",
                         LocationType = LocationType.TitleScreen,
                         PresetFileNames = oldConfig.TitleList.Select((presetName) =>
-                        {
-                            bool included = IncludedPresets.Contains(presetName) || presetName.StartsWith("TE_");
-                            return (string?)$"{(included ? "?/" : "")}{presetName}.json";
-                        }).Where((presetPath) => Services.PresetService.TryGetPreset(presetPath!, out _, LocationType.TitleScreen))
-                        .ToList(),
+                            {
+                                bool included = IncludedPresets.Contains(presetName) || presetName.StartsWith("TE_");
+                                return (string?)$"{(included ? "?/" : "")}{presetName}.json";
+                            }).Where((presetPath) => Services.PresetService.TryGetPreset(presetPath!, out _, LocationType.TitleScreen))
+                            .ToList(),
                         FileName = "random_custom.json"
                     };
                     if (groupModel.PresetFileNames.Count > 0)
@@ -112,6 +144,7 @@ namespace TitleEdit.PluginServices.Migration
                         PresetPath = $"{(included ? "?/" : "")}{oldConfig.SelectedTitleFileName}.json"
                     };
                 }
+
                 if (Services.ConfigurationService.TitleDisplayTypeOption.Type == TitleDisplayType.Preset &&
                     !Services.PresetService.TryGetPreset(Services.ConfigurationService.TitleDisplayTypeOption.PresetPath!, out _, LocationType.TitleScreen))
                 {
@@ -122,6 +155,7 @@ namespace TitleEdit.PluginServices.Migration
                         PresetPath = $"?/Dawntrail.json"
                     };
                 }
+
                 if (!oldConfig.DisplayTitleLogo)
                 {
                     Services.ConfigurationService.TitleScreenLogo = TitleScreenLogo.None;
@@ -140,10 +174,12 @@ namespace TitleEdit.PluginServices.Migration
                         _ => TitleScreenLogo.None
                     };
                 }
+
                 Services.ConfigurationService.OverridePresetTitleScreenLogo = oldConfig.Override == OverrideSetting.Override || oldConfig.VisibilityOverride == OverrideSetting.Override;
                 Services.ConfigurationService.DisplayTitleToast = oldConfig.DisplayTitleToast;
                 Services.ConfigurationService.DebugLogging = oldConfig.DebugLogging;
             }
+
             Services.ConfigurationService.SettingsMigrated = true;
             Services.ConfigurationService.Save();
             return oldConfig != null;

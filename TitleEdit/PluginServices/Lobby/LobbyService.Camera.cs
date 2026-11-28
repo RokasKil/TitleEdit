@@ -244,12 +244,14 @@ namespace TitleEdit.PluginServices.Lobby
         // Is called when a scene is loaded I think
         private void LobbySceneLoadedDetour(ulong p1, int p2, float p3, ushort p4, uint p5, uint p6, uint p7)
         {
+            loadingScene = false;
             Services.Log.Debug($"[LobbySceneLoaded] {p1:X} {p2:X} {p3} {p4:X} {p5:X} {p6:X} {p7:X}");
             lobbySceneLoadedHook.Original(p1, p2, p3, p4, p5, p6, p7);
             if (CurrentLobbyMap == GameLobbyType.CharaSelect)
             {
                 SetCameraRotation();
                 ShowToastNotification(characterSelectLocationModel.ToastNotificationText);
+                Animate();
             }
         }
 

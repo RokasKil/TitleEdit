@@ -40,19 +40,8 @@ namespace TitleEdit.PluginServices.Lobby
                 return characterSelectLocationModel;
             }
 
-            var displayOverrideIdx = Services.ConfigurationService.DisplayTypeOverrides.FindIndex((entry) => entry.Key == contentId);
-
-            CharacterDisplayTypeOption displayOption;
+            CharacterDisplayTypeOption displayOption = Services.ConfigurationService.GetCharacterDisplayOverride(contentId) ?? Services.ConfigurationService.GlobalDisplayType;
             LocationModel model;
-
-            if (displayOverrideIdx != -1)
-            {
-                displayOption = Services.ConfigurationService.DisplayTypeOverrides[displayOverrideIdx].Value;
-            }
-            else
-            {
-                displayOption = Services.ConfigurationService.GlobalDisplayType;
-            }
 
             if (displayOption.Type == CharacterDisplayType.LastLocation)
             {
@@ -177,9 +166,9 @@ namespace TitleEdit.PluginServices.Lobby
                 else
                 {
                     var presets = Services.PresetService.Presets
-                                          .Where(preset => preset.Value.LocationModel.LocationType == type &&
-                                                           !(preset.Value.Vanilla && Services.ConfigurationService.HideVanillaPresets) &&
-                                                           !(preset.Value.BuiltIn && Services.ConfigurationService.HideBuiltInPresets)).ToList();
+                        .Where(preset => preset.Value.LocationModel.LocationType == type &&
+                                         !(preset.Value.Vanilla && Services.ConfigurationService.HideVanillaPresets) &&
+                                         !(preset.Value.BuiltIn && Services.ConfigurationService.HideBuiltInPresets)).ToList();
                     if (presets.Count == 0)
                     {
                         Services.Log.Warning($"Failed to find any preset for universal group {groupPath}");

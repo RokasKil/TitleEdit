@@ -61,6 +61,8 @@ namespace TitleEdit.Utility
         public static GroupService GroupService { get; set; } = null!;
         public static ExpansionService ExpansionService { get; set; } = null!;
         public static HousingService HousingService { get; set; } = null!;
+        public static EmoteService EmoteService { get; set; } = null!;
+        public static IconService IconService { get; set; } = null!;
         public static Plugin Plugin { get; set; } = null!;
 
         private static List<AbstractService> ServiceList = [];
@@ -88,6 +90,8 @@ namespace TitleEdit.Utility
                 ServiceList.Add(GroupService = new());
                 ServiceList.Add(ExpansionService = new());
                 ServiceList.Add(HousingService = new());
+                ServiceList.Add(EmoteService = new());
+                ServiceList.Add(IconService = new());
             }
             catch
             {

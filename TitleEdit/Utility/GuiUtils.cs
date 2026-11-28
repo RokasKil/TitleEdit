@@ -6,13 +6,22 @@ using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Textures;
+using Dalamud.Utility.Numerics;
 using TitleEdit.Data.Persistence;
+using TitleEdit.PluginServices;
 using Action = System.Action;
 
 namespace TitleEdit.Utility
 {
     public static class GuiUtils
     {
+        public const float IconSize = 24f;
+        public const float BaseFontSize = 16f;
+
+        public static float IconRatio => ImGui.GetFontSize() / BaseFontSize;
+
         public static readonly Vector4 WarningColor = new Vector4(1, 0.8f, 0, 1);
         private static readonly Dictionary<uint, bool> OpenCombos = [];
         private static readonly Dictionary<uint, string> ComboFilters = [];
@@ -85,7 +94,7 @@ namespace TitleEdit.Utility
                         ImGui.CloseCurrentPopup();
                     }
 
-                    FilterComboIdHash = idHash;
+                    FilterComboIdHash = null;
                 }
 
                 return selected;
@@ -107,6 +116,43 @@ namespace TitleEdit.Utility
             FilterDrawSeperator = true;
             FilterDrawTooltip = true;
             return ImGui.Selectable(label, selected);
+        }
+
+        // TODO: This style of icon drawing breaks with hover tooltips, but nothing uses them yes so that's a problem for another day
+        public static bool FilterIconSelectable(string label, uint iconId, bool selected)
+        {
+            FilterDrawTooltip = false;
+            var visibleLabel = label.Contains("##") ? label[..label.IndexOf("##")] : label;
+            if (FilterComboIdHash != null)
+            {
+                if (!visibleLabel.Contains(ComboFilters[(uint)FilterComboIdHash], StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+            }
+
+            FilterDrawSeperator = true;
+            FilterDrawTooltip = true;
+            if (iconId == 0)
+            {
+                return ImGui.Selectable(label, selected);
+            }
+            else
+            {
+                using var id = ImRaii.PushId($"{label}_{iconId}");
+                var cursorPos = ImGui.GetCursorPos();
+                bool changed;
+                using (Services.IconService.IconFont.Push())
+                    changed = ImGui.Selectable("", selected);
+
+                ImGui.SetCursorPos(new(cursorPos.X + IconSize * IconRatio, cursorPos.Y + (IconSize - BaseFontSize) / 2));
+                ImGui.Text(" " + visibleLabel);
+                ImGui.SetCursorPos(cursorPos);
+                ImGui.Image(Services.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrEmpty().Handle, new Vector2(IconSize, IconSize) * IconRatio);
+
+
+                return changed;
+            }
         }
 
         public static void FilterSeperator()
@@ -220,6 +266,9 @@ namespace TitleEdit.Utility
                         break;
                     case CharacterDisplayType.Random:
                         DrawDisplayTypeTooltipGroupInfo(path, LocationType.CharacterSelect);
+                        break;
+                    case CharacterDisplayType.Unspecified:
+                        ImGui.TextWrapped("User global location setting");
                         break;
                 }
             });
@@ -347,6 +396,174 @@ namespace TitleEdit.Utility
                 }
             }
 
+            return changed;
+        }
+
+        public static int CountAnimationControlCount(AnimationModel model)
+        {
+            if (model.AnimationType == AnimationType.Unspecified)
+                return 1;
+            // type select and face override
+            int count = 2;
+
+            var poseType = Services.EmoteService.GetPoseType(model);
+            // pose select
+            if (poseType != null)
+                count++;
+            // skip intro checkbox
+            if ((model.AnimationType == AnimationType.Idle && model.CPose != 0) ||
+                model.AnimationType == AnimationType.DrawWeapon ||
+                model.AnimationType == AnimationType.Emote && Services.DataManager.Excel.GetSheet<Emote>().GetRowOrDefault(model.EmoteId)?.ActionTimeline[1].RowId != 0
+               )
+                count++;
+            return count;
+        }
+
+        public static bool DrawAnimationControls(string title, ref AnimationModel animationModel, bool allowUnspecified = false, string? helpText = null)
+        {
+            using var id = ImRaii.PushId(title);
+            var model = animationModel;
+            var emoteSheet = Services.DataManager.GetExcelSheet<Emote>();
+            var changed = false;
+
+            if (!allowUnspecified && model.AnimationType == AnimationType.Unspecified)
+            {
+                model.AnimationType = AnimationType.Idle;
+                changed = true;
+            }
+
+            string comboLabel = model.AnimationType switch
+            {
+                AnimationType.Unspecified => AnimationType.Unspecified.ToText(),
+                AnimationType.Idle => AnimationType.Idle.ToText(),
+                AnimationType.DrawWeapon => AnimationType.DrawWeapon.ToText(),
+                AnimationType.Emote => emoteSheet.GetRowOrDefault(model.EmoteId)?.Name.ToString() ?? $"Unknown emote {model.EmoteId}",
+                _ => throw new ArgumentOutOfRangeException()
+            };
+            changed |= FilterCombo(title, comboLabel, () =>
+            {
+                bool comboChanged = false;
+                if (allowUnspecified && FilterSelectable(AnimationType.Unspecified.ToText(), model.AnimationType == AnimationType.Unspecified))
+                {
+                    model.AnimationType = AnimationType.Unspecified;
+                    comboChanged = true;
+                }
+
+                if (FilterSelectable(AnimationType.Idle.ToText(), model.AnimationType == AnimationType.Idle))
+                {
+                    model.AnimationType = AnimationType.Idle;
+                    comboChanged = true;
+                }
+
+                if (FilterIconSelectable(AnimationType.DrawWeapon.ToText(), 16, model.AnimationType == AnimationType.DrawWeapon))
+                {
+                    model.AnimationType = AnimationType.DrawWeapon;
+                    comboChanged = true;
+                }
+
+                FilterSeperator();
+                foreach (var emote in Services.EmoteService.SortedEmotes)
+                {
+                    if (!Services.EmoteService.Emotes.Contains(emote.RowId))
+                        continue;
+                    if (FilterIconSelectable(emote.Name.ToString(), Services.EmoteService.GetIcon(emote), model.AnimationType == AnimationType.Emote && model.EmoteId == emote.RowId))
+                    {
+                        model.AnimationType = AnimationType.Emote;
+                        model.EmoteId = emote.RowId;
+                        comboChanged = true;
+                    }
+                }
+
+                return comboChanged;
+            });
+            if (helpText != null)
+            {
+                ImGuiComponents.HelpMarker(helpText);
+            }
+
+            if (model.AnimationType != AnimationType.Unspecified)
+            {
+                using var indent = ImRaii.PushIndent();
+                using var width = ImRaii.ItemWidth(16f * ImGui.GetFontSize() - ImGui.GetStyle().IndentSpacing);
+
+                changed |= FilterCombo("Expression override", emoteSheet.GetRowOrDefault(model.FaceId)?.Name.ToString() ?? $"Unknown emote {model.FaceId}", () =>
+                {
+                    bool comboChanged = false;
+                    if (FilterSelectable("None", model.FaceId == 0))
+                    {
+                        model.FaceId = 0;
+                        comboChanged = true;
+                    }
+
+                    foreach (var emote in Services.EmoteService.SortedExpressions)
+                    {
+                        if (FilterIconSelectable(emote.Name.ToString(), emote.Icon, model.FaceId == emote.RowId))
+                        {
+                            model.FaceId = emote.RowId;
+                            comboChanged = true;
+                        }
+
+                        HoverTooltip(emote.Name.ToString());
+                    }
+
+                    return comboChanged;
+                });
+
+                var poseType = Services.EmoteService.GetPoseType(model);
+                if (poseType != null)
+                {
+                    string PoseLabelFunc(int x) => x == 0 ? "Base pose" : $"Pose {x}";
+                    changed |= Combo("Pose", PoseLabelFunc(model.CPose), () =>
+                    {
+                        bool comboChanged = false;
+
+                        if (FilterSelectable(PoseLabelFunc(0), model.CPose == 0))
+                        {
+                            model.CPose = 0;
+                            comboChanged = true;
+                        }
+
+                        var cPoses = Services.EmoteService.GetEmotesByPoseType(poseType.Value);
+                        for (ushort i = 1; i <= cPoses.Length; i++)
+                        {
+                            if (FilterSelectable(PoseLabelFunc(i), model.CPose == i))
+                            {
+                                model.CPose = i;
+                                comboChanged = true;
+                            }
+                        }
+
+                        return comboChanged;
+                    });
+                }
+                else if (model.CPose != 0)
+                {
+                    changed = true;
+                    model.CPose = 0;
+                }
+
+                if ((model.AnimationType == AnimationType.Idle && model.CPose != 0) ||
+                    model.AnimationType == AnimationType.DrawWeapon ||
+                    model.AnimationType == AnimationType.Emote && emoteSheet.GetRowOrDefault(model.EmoteId)?.ActionTimeline[1].RowId != 0
+                   )
+                    changed |= ImGui.Checkbox("Skip animation intro", ref model.SkipIntro);
+                else if (model.SkipIntro)
+                {
+                    changed = true;
+                    model.SkipIntro = false;
+                }
+
+                if (changed && poseType != null && model.CPose > Services.EmoteService.GetEmotesByPoseType(poseType.Value).Length)
+                {
+                    changed = true;
+                    model.CPose = 0;
+                }
+#if DEBUG
+                //ImGui.Text($"PoseType: {poseType}");
+#endif
+            }
+
+            animationModel = model;
             return changed;
         }
     }

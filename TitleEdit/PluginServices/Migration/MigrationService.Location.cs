@@ -60,11 +60,11 @@ namespace TitleEdit.PluginServices.Migration
         {
             Services.Log.Info($"Migrating location to v4");
             location.Version = 4;
-            location.Festivals ??= new Festival[LocationModel.OLD_FESTIVAL_COUNT];
+            location.Festivals ??= new Festival[LocationModel.OldFestivalCount];
             location.Active ??= [];
             location.Inactive ??= [];
             location.VfxTriggerIndexes ??= [];
-            location.SaveFestivals = location.Festivals.Length == LocationModel.OLD_FESTIVAL_COUNT && location.Festivals.Any(festival => festival is not { Id: 0, Phase: 0 });
+            location.SaveFestivals = location.Festivals.Length == LocationModel.OldFestivalCount && location.Festivals.Any(festival => festival is not { Id: 0, Phase: 0 });
             location.SaveLayout = location.UseVfx = (location.Active.Count > 0 || location.Inactive.Count > 0);
             return location;
         }
@@ -81,11 +81,11 @@ namespace TitleEdit.PluginServices.Migration
         {
             Services.Log.Info($"Migrating location to v6");
             location.Version = 6;
-            var newFestivals = new Festival[LocationModel.FESTIVAL_COUNT];
+            var newFestivals = new Festival[LocationModel.FestivalCount];
             if (location.Festivals != null)
             {
                 Array.Copy(location.Festivals, newFestivals,
-                           Math.Min(location.Festivals.Length, LocationModel.FESTIVAL_COUNT));
+                    Math.Min(location.Festivals.Length, LocationModel.FestivalCount));
             }
 
             location.Festivals = newFestivals;
