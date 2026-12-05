@@ -1,9 +1,9 @@
-using Dalamud.Interface;
-using Dalamud.Interface.Components;
-using Dalamud.Interface.Utility.Raii;
 using System;
 using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.Utility.Raii;
 using TitleEdit.Data.Lobby;
 using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
@@ -83,7 +83,7 @@ namespace TitleEdit.Windows.Tabs
 
             // Animation
             if (GuiUtils.DrawAnimationControls($"Emote", ref Services.ConfigurationService.Animation, false,
-                    "You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing"
+                    () => ImGuiComponents.HelpMarker("You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing")
                 ))
             {
                 Services.ConfigurationService.Save();
@@ -146,7 +146,7 @@ namespace TitleEdit.Windows.Tabs
                         if (GuiUtils.DrawAnimationControls("Emote", ref animationModel, true))
                         {
                             Services.ConfigurationService.CharacterOverrides[i] = new(entry.Key, (entry.Value.Item1, animationModel));
-                            Services.LobbyService.AttemptReloadCharacterSelectForCharacter(entry.Key);
+                            Services.LobbyService.AttemptReloadAnimationForCharacter(entry.Key);
                         }
 
                         ImGui.TableNextColumn();
@@ -155,7 +155,7 @@ namespace TitleEdit.Windows.Tabs
                             Services.ConfigurationService.CharacterOverrides.RemoveRange(i, 1);
                             Services.ConfigurationService.Save();
                             i--;
-                            Services.LobbyService.AttemptReloadAnimationForCharacter(entry.Key);
+                            Services.LobbyService.AttemptReloadCharacterSelectForCharacter(entry.Key);
                         }
 
                         ImGui.TableNextColumn();

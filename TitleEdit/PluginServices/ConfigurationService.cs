@@ -1,9 +1,9 @@
-using Dalamud.Plugin;
-using Dalamud.Utility;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Dalamud.Plugin;
+using Dalamud.Utility;
+using Newtonsoft.Json;
 using TitleEdit.Data.Lobby;
 using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
@@ -24,6 +24,9 @@ public class ConfigurationService
     public bool SaveMount = true;
     public bool SaveBgm = true;
     public bool SaveTime = true;
+    public bool SaveAnimation = true;
+    public bool SaveAnimationIdleAsUnspecified = false;
+    public bool SaveAnimationDisablePhysics = false;
     public bool DrawCharacterSelectButton = true;
     public CameraFollowMode CameraFollowMode = CameraFollowMode.ModelPosition;
     public CharacterDisplayTypeOption GlobalDisplayType = new()

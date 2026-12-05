@@ -44,6 +44,61 @@ public class EmoteService() : GenericUnlockService<Emote>(Path.Join(Configuratio
         BuildSortedEmoteList();
     }
 
+
+    public unsafe AnimationModel GetCurrentAnimation(bool lastLocation = false)
+    {
+        var localPlayer = Services.ObjectTable.LocalPlayer;
+        if (localPlayer == null || (lastLocation && !Services.ConfigurationService.SaveAnimation))
+            return new();
+
+
+        var cLocalPlayer = (BattleChara*)localPlayer.Address;
+        if (cLocalPlayer->Mode == CharacterModes.EmoteLoop)
+        {
+            return new()
+            {
+                AnimationType = AnimationType.Emote,
+                EmoteId = cLocalPlayer->EmoteController.EmoteId,
+                SkipIntro = true,
+                DisablePhysics = lastLocation && Services.ConfigurationService.SaveAnimationDisablePhysics
+            };
+        }
+        else if (cLocalPlayer->Mode == CharacterModes.InPositionLoop)
+        {
+            if (Services.DataManager.Excel.GetSheet<Emote>().TryGetRow(cLocalPlayer->EmoteController.EmoteId, out var emote) && emote.EmoteMode is { IsValid: true, RowId: SitModeRowId or GroundSitModeRowId or SleepModeRowId })
+            {
+                return new()
+                {
+                    AnimationType = AnimationType.Emote,
+                    EmoteId = emote.EmoteMode.Value.StartEmote.RowId,
+                    CPose = cLocalPlayer->EmoteController.CPoseState,
+                    SkipIntro = true,
+                    DisablePhysics = lastLocation && Services.ConfigurationService.SaveAnimationDisablePhysics
+                };
+            }
+        }
+        else if (cLocalPlayer->IsWeaponDrawn)
+        {
+            return new()
+            {
+                AnimationType = AnimationType.DrawWeapon,
+                CPose = cLocalPlayer->EmoteController.CurrentPoseType == EmoteController.PoseType.WeaponDrawn ? cLocalPlayer->EmoteController.CPoseState : (byte)0,
+                SkipIntro = true,
+                DisablePhysics = lastLocation && Services.ConfigurationService.SaveAnimationDisablePhysics
+            };
+        }
+
+        if (lastLocation && Services.ConfigurationService.SaveAnimationIdleAsUnspecified)
+            return new();
+        return new()
+        {
+            AnimationType = AnimationType.Idle,
+            CPose = cLocalPlayer->EmoteController.CurrentPoseType == EmoteController.PoseType.Idle ? cLocalPlayer->EmoteController.CPoseState : (byte)0,
+            SkipIntro = true,
+            DisablePhysics = lastLocation && Services.ConfigurationService.SaveAnimationDisablePhysics
+        };
+    }
+
     protected override void ItemUnlocked(Emote emote)
     {
         if (!AllowedEmote(emote)) return;

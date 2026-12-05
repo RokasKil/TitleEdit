@@ -1,16 +1,13 @@
-using Dalamud.Interface.Components;
-using Dalamud.Interface.Utility.Raii;
-using Dalamud.Utility;
-using Dalamud.Bindings.ImGui;
-using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
-using Dalamud.Utility.Numerics;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Utility;
+using Lumina.Excel.Sheets;
 using TitleEdit.Data.Persistence;
-using TitleEdit.PluginServices;
 using Action = System.Action;
 
 namespace TitleEdit.Utility
@@ -164,7 +161,7 @@ namespace TitleEdit.Utility
             }
         }
 
-        public static bool Combo<T>(string title, ref T value, ImGuiComboFlags flags = ImGuiComboFlags.None, Func<T, bool>? filter = null) where T : System.Enum
+        public static bool Combo<T>(string title, ref T value, ImGuiComboFlags flags = ImGuiComboFlags.None, Func<T, bool>? filter = null) where T : Enum
         {
             bool selected = false;
 
@@ -419,7 +416,7 @@ namespace TitleEdit.Utility
             return count;
         }
 
-        public static bool DrawAnimationControls(string title, ref AnimationModel animationModel, bool allowUnspecified = false, string? helpText = null)
+        public static bool DrawAnimationControls(string title, ref AnimationModel animationModel, bool allowUnspecified = false, Action? drawAfterFirstLine = null)
         {
             using var id = ImRaii.PushId(title);
             var model = animationModel;
@@ -476,10 +473,7 @@ namespace TitleEdit.Utility
 
                 return comboChanged;
             });
-            if (helpText != null)
-            {
-                ImGuiComponents.HelpMarker(helpText);
-            }
+            drawAfterFirstLine?.Invoke();
 
             if (model.AnimationType != AnimationType.Unspecified)
             {
@@ -512,12 +506,11 @@ namespace TitleEdit.Utility
                 var poseType = Services.EmoteService.GetPoseType(model);
                 if (poseType != null)
                 {
-                    string PoseLabelFunc(int x) => x == 0 ? "Base pose" : $"Pose {x}";
-                    changed |= Combo("Pose", PoseLabelFunc(model.CPose), () =>
+                    changed |= Combo("Pose", PoseLabel(model.CPose), () =>
                     {
                         bool comboChanged = false;
 
-                        if (FilterSelectable(PoseLabelFunc(0), model.CPose == 0))
+                        if (FilterSelectable(PoseLabel(0), model.CPose == 0))
                         {
                             model.CPose = 0;
                             comboChanged = true;
@@ -526,7 +519,7 @@ namespace TitleEdit.Utility
                         var cPoses = Services.EmoteService.GetEmotesByPoseType(poseType.Value);
                         for (byte i = 1; i <= cPoses.Length; i++)
                         {
-                            if (FilterSelectable(PoseLabelFunc(i), model.CPose == i))
+                            if (FilterSelectable(PoseLabel(i), model.CPose == i))
                             {
                                 model.CPose = i;
                                 comboChanged = true;
@@ -557,7 +550,7 @@ namespace TitleEdit.Utility
                 {
                     ImGui.SameLine();
                     changed |= ImGui.Checkbox("Disable physics", ref model.DisablePhysics);
-                    ImGuiComponents.HelpMarker("Animation into skipping can cause excessive jiggling, check this to disable physics if that bothers you.");
+                    ImGuiComponents.HelpMarker("Animation intro skipping can cause excessive jiggling, check this to disable physics if that bothers you.");
                 }
                 else if (model.DisablePhysics)
                 {
@@ -575,8 +568,11 @@ namespace TitleEdit.Utility
 #endif
             }
 
-            animationModel = model;
+            if (changed)
+                animationModel = model;
             return changed;
         }
+
+        public static string PoseLabel(int x) => x == 0 ? "Base pose" : $"Pose {x}";
     }
 }

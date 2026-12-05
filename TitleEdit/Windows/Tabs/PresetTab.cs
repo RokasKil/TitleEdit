@@ -1,13 +1,13 @@
-using Dalamud.Interface;
-using Dalamud.Interface.Components;
-using Dalamud.Interface.ImGuiFileDialog;
-using Dalamud.Interface.Utility.Raii;
-using Dalamud.Bindings.ImGui;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.ImGuiFileDialog;
+using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using TitleEdit.Data.BGM;
 using TitleEdit.Data.Character;
@@ -463,18 +463,6 @@ namespace TitleEdit.Windows.Tabs
                     Services.LobbyService.UpdateLiveEditCharacterMount();
                 }
 
-                ImGuiComponents.HelpMarker("You can only select mounts you have unlocked on any of your characters\nTry logging into each character if you think any are missing");
-
-                // Animation
-                if (GuiUtils.DrawAnimationControls($"Emote", ref preset.LocationModel.Animation, true,
-                        "You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing"
-                    ))
-                {
-                    UpdateLiveEdit();
-                    Services.LobbyService.UpdateLiveEditCharacterAnimation();
-                }
-
-
                 if (Services.ObjectTable.LocalPlayer != null)
                 {
                     ImGui.SameLine();
@@ -489,6 +477,38 @@ namespace TitleEdit.Windows.Tabs
 
                         GuiUtils.HoverTooltip($"Current mount: {mounts[character->Character.Mount.MountId].Item1}" + (character->Character.Mount.MountId == 1 ? "\nThis will also save your chocobo's gear and color" : ""));
                     }
+                }
+
+                ImGuiComponents.HelpMarker("You can only select mounts you have unlocked on any of your characters\nTry logging into each character if you think any are missing");
+
+                // Animation
+                if (GuiUtils.DrawAnimationControls($"Emote", ref preset.LocationModel.Animation, true,
+                        () =>
+                        {
+                            ImGuiComponents.HelpMarker("You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing");
+                            if (Services.ObjectTable.LocalPlayer == null) return;
+                            ImGui.SameLine();
+                            ImGui.SetCursorPosX(buttonPosX);
+                            if (ImGui.Button($"Apply current##Emote"))
+                            {
+                                preset.LocationModel.Animation = Services.EmoteService.GetCurrentAnimation();
+                            }
+
+                            GuiUtils.HoverTooltip(() =>
+                            {
+                                var animation = Services.EmoteService.GetCurrentAnimation(true);
+                                var message = $"Current emote state: {animation.AnimationType.ToText()}";
+                                if (animation.EmoteId != 0 && Services.DataManager.Excel.GetSheet<Emote>().TryGetRow(animation.EmoteId, out var emote))
+                                    message += $"\nEmote: {emote.Name}";
+                                if (Services.EmoteService.GetPoseType(animation) != null)
+                                    message += $"\nPose: {GuiUtils.PoseLabel(animation.CPose)}";
+                                ImGui.Text(message);
+                            });
+                        }
+                    ))
+                {
+                    UpdateLiveEdit();
+                    Services.LobbyService.UpdateLiveEditCharacterAnimation();
                 }
 
                 //Setting overrides
@@ -827,6 +847,7 @@ namespace TitleEdit.Windows.Tabs
             preset.LocationModel.Position = Services.ObjectTable.LocalPlayer!.Position;
             preset.LocationModel.Rotation = Services.ObjectTable.LocalPlayer!.Rotation;
             preset.LocationModel.TitleScreenLogo = TitleScreenLogo.Dawntrail;
+            preset.LocationModel.Animation = Services.EmoteService.GetCurrentAnimation();
             unsafe
             {
                 preset.LocationModel.Fov = Services.CameraService.CurrentCamera->Camera.SceneCamera.RenderCamera->FoV;

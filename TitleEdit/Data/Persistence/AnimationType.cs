@@ -10,5 +10,6 @@ public enum AnimationType
     Idle,
     [EnumTranslation("Unsheathe weapon")]
     DrawWeapon,
+    [EnumTranslation("Emote")]
     Emote
 }
