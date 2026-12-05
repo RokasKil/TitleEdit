@@ -1,7 +1,5 @@
-using Dalamud.Interface.Utility.Raii;
 using Dalamud.Bindings.ImGui;
-using System.Linq;
-using TitleEdit.Utility;
+using Dalamud.Interface.Utility.Raii;
 
 namespace TitleEdit.Windows.Tabs
 {
@@ -41,7 +39,6 @@ namespace TitleEdit.Windows.Tabs
                 ImGui.TextWrapped("These are not confirmed or researched, or have any date planned. They're something I personally think would be nice to have");
                 WrappedBulletText("Character select companion support");
                 WrappedBulletText("Character select ornament support");
-                WrappedBulletText("Character select emote support");
                 WrappedBulletText("Layout editor allowing you to turn off/on certain parts of the map");
                 WrappedBulletText("Festival selector for presets");
             }
