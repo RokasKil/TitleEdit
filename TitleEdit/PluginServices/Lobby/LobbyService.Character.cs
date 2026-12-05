@@ -93,7 +93,7 @@ namespace TitleEdit.PluginServices.Lobby
                     }
 
                     // if needed we force draw character and mount cause they're weird sometimes
-                    if (CurrentCharacter->RenderFlags != 0 && CurrentCharacter->RenderFlags != (VisibilityFlags)0x40 && CurrentCharacter->IsReadyToDraw())
+                    if (CurrentCharacter->RenderFlags != 0 && CurrentCharacter->RenderFlags != (VisibilityFlags)0x40 && CurrentCharacter->IsReadyToDraw() && CurrentCharacter->Visibility == 0)
                     {
                         Services.Log.Debug($"Drawing character {(nint)CurrentCharacter:X} {CurrentCharacter->RenderFlags:X}");
                         CurrentCharacter->EnableDraw();
@@ -188,6 +188,8 @@ namespace TitleEdit.PluginServices.Lobby
                     character->SetPosition(0, 0, 0);
                     character->Mount.CreateAndSetupMount(0, 0, 0, 0, 0, 0, 0);
                     ResetCharacterAnimationState(character);
+                    character->DisableDraw();
+                    character->EnableDraw();
                 }
             }
         }
@@ -292,13 +294,13 @@ namespace TitleEdit.PluginServices.Lobby
         private void SetupMount(Character* character, ulong contentId, LocationModel location)
         {
             var mount = location.Mount.LastLocationMount ? Services.LocationService.GetLocationModel(contentId).Mount : location.Mount;
-            // character->Mount.CreateAndSetupMount(
-            //     (short)mount.MountId,
-            //     mount.BuddyModelTop,
-            //     mount.BuddyModelBody,
-            //     mount.BuddyModelLegs,
-            //     mount.BuddyStain,
-            //     0, 0);
+            character->Mount.CreateAndSetupMount(
+                (short)mount.MountId,
+                mount.BuddyModelTop,
+                mount.BuddyModelBody,
+                mount.BuddyModelLegs,
+                mount.BuddyStain,
+                0, 0);
         }
     }
 }

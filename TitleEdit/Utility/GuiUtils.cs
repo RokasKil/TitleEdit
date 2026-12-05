@@ -524,7 +524,7 @@ namespace TitleEdit.Utility
                         }
 
                         var cPoses = Services.EmoteService.GetEmotesByPoseType(poseType.Value);
-                        for (ushort i = 1; i <= cPoses.Length; i++)
+                        for (byte i = 1; i <= cPoses.Length; i++)
                         {
                             if (FilterSelectable(PoseLabelFunc(i), model.CPose == i))
                             {
@@ -551,6 +551,18 @@ namespace TitleEdit.Utility
                 {
                     changed = true;
                     model.SkipIntro = false;
+                }
+
+                if (model.SkipIntro)
+                {
+                    ImGui.SameLine();
+                    changed |= ImGui.Checkbox("Disable physics", ref model.DisablePhysics);
+                    ImGuiComponents.HelpMarker("Animation into skipping can cause excessive jiggling, check this to disable physics if that bothers you.");
+                }
+                else if (model.DisablePhysics)
+                {
+                    changed = true;
+                    model.DisablePhysics = false;
                 }
 
                 if (changed && poseType != null && model.CPose > Services.EmoteService.GetEmotesByPoseType(poseType.Value).Length)

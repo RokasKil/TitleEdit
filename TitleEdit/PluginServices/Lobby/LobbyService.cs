@@ -171,6 +171,7 @@ namespace TitleEdit.PluginServices.Lobby
         private void Tick(IFramework framework)
         {
             CharacterTick();
+            AnimationTick();
             CameraTick();
             if (CurrentLobbyMap == GameLobbyType.CharaSelect)
             {
@@ -424,6 +425,7 @@ namespace TitleEdit.PluginServices.Lobby
             DisposeTitle();
             DisposeUi();
             DisposeNpcs();
+            DisposeAnimation();
         }
     }
 }

@@ -108,6 +108,8 @@ public class MainWindow : Window, IDisposable
             {
                 Services.LobbyService.Animate();
             }
+
+            ImGui.Text($"IsCharacterIdle: {Services.LobbyService.CurrentCharacter != null && Services.LobbyService.IsCharacterIdle(Services.LobbyService.CurrentCharacter)}");
         }
     }
 }

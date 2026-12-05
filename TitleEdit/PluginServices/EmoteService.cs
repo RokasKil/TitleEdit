@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
@@ -9,17 +10,16 @@ using TitleEdit.Utility;
 
 namespace TitleEdit.PluginServices;
 
-public class EmoteService : AbstractService
+public class EmoteService() : GenericUnlockService<Emote>(Path.Join(ConfigurationService.GetBaseConfigDirectory().CreateSubdirectory(PersistanceConsts.DataFolder).FullName, PersistanceConsts.EmotesName))
 {
     private const uint ExpressionCategoryRowId = 3;
     private const uint GroundSitModeRowId = 1;
     private const uint SitModeRowId = 2;
     private const uint SleepModeRowId = 3;
-    private const uint DozeEmoteId = 88;
+    private const uint DozeEmoteId = 13;
     private const uint SleepEmoteId = 88;
     private uint dozeIcon;
 
-    private static readonly IReadOnlySet<uint> EmoteBlacklist = new HashSet<uint> { 0 };
     private static readonly IReadOnlySet<uint> EmoteWhitelist = new HashSet<uint> { SleepEmoteId };
 
     public IReadOnlyList<Emote> SortedEmotes => sortedEmotes;
@@ -32,25 +32,33 @@ public class EmoteService : AbstractService
 
     public override void LoadData()
     {
-        dozeIcon = Services.DataManager.GetExcelSheet<Emote>()[13].Icon;
-        var unlockedEmotes = ReadEmotes();
+        base.LoadData();
+        dozeIcon = Services.DataManager.GetExcelSheet<Emote>()[DozeEmoteId].Icon;
         foreach (var emote in Services.DataManager.GetExcelSheet<Emote>())
         {
-            // if (!EmoteWhitelist.Contains(emote.RowId) && (
-            //         EmoteBlacklist.Contains(emote.RowId) ||
-            //         emote.Order == 0 || emote.TextCommand.RowId == 0 || emote.Name.IsEmpty ||
-            //         (emote.UnlockLink != 0 && !unlockedEmotes.Contains(emote.UnlockLink)))
-            //    )
-            if (!EmoteWhitelist.Contains(emote.RowId) && (
-                    EmoteBlacklist.Contains(emote.RowId) ||
-                    emote.Order == 0 || emote.TextCommand.RowId == 0 || emote.Name.IsEmpty)
-               )
+            if (!AllowedEmote(emote))
                 continue;
             emotes.Add(emote.RowId);
         }
 
         BuildSortedEmoteList();
     }
+
+    protected override void ItemUnlocked(Emote emote)
+    {
+        if (!AllowedEmote(emote)) return;
+        emotes.Add(emote.RowId);
+        BuildSortedEmoteList();
+    }
+
+    private bool AllowedEmote(Emote emote) =>
+        // Filter out emotes that are hidden, nameless, commandless, timelineless or aren't unlocked
+        EmoteWhitelist.Contains(emote.RowId) || !(
+            emote.ActionTimeline[0].RowId == 0 || emote.Order == 0 ||
+            emote.TextCommand.RowId == 0 || emote.Name.IsEmpty ||
+            (emote.UnlockLink != 0 && !UnlockedItems.Contains(emote.RowId))
+        );
+
 
     private void BuildSortedEmoteList()
     {
@@ -138,18 +146,15 @@ public class EmoteService : AbstractService
         }
     }
 
-    private HashSet<uint> ReadEmotes()
+    public ushort? GetPoseEmote(EmoteController.PoseType? poseType, int poseId)
     {
-        return [];
+        if (poseType == null || poseId == 0) return null;
+        var poseEmotes = Services.EmoteService.GetEmotesByPoseType(poseType.Value);
+        if (poseEmotes.Length <= poseId - 1) return null;
+        return poseEmotes[poseId - 1];
     }
 
-    public override void Init()
-    {
-        base.Init();
-    }
+    protected override bool IsUnlocked(Emote item) => Services.UnlockState.IsEmoteUnlocked(item);
 
-    public override void Dispose()
-    {
-        base.Dispose();
-    }
+    protected override string StringValue(Emote item) => item.Name.ToString();
 }

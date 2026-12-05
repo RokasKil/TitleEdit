@@ -6,7 +6,8 @@ public struct AnimationModel
     public uint EmoteId = 0;
     public uint FaceId = 0;
     public bool SkipIntro = false;
-    public ushort CPose = 0;
+    public bool DisablePhysics = false;
+    public byte CPose = 0;
 
     public AnimationModel()
     {

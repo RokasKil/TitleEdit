@@ -45,6 +45,8 @@ namespace TitleEdit.Utility
         public static IObjectTable ObjectTable { get; set; } = null!;
         [PluginService]
         public static IPlayerState PlayerState { get; set; } = null!;
+        [PluginService]
+        public static IUnlockState UnlockState { get; set; } = null!;
         public static IDalamudPluginInterface PluginInterface { get; set; } = null!;
         public static ConfigurationService ConfigurationService { get; set; } = null!;
         public static LayoutService LayoutService { get; set; } = null!;
