@@ -1,9 +1,9 @@
-using Dalamud.Hooking;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel.Sheets;
 using TitleEdit.Data.Character;
 using TitleEdit.Data.Lobby;
@@ -45,7 +45,7 @@ namespace TitleEdit.PluginServices.Lobby
             // We had proper methods to hook but they got inlined with release of DT so now we're polling
             // Client::UI::Agent::AgentLobby.UpdateCharaSelectDisplay
 
-            updateCharaSelectDisplayHook = Hook<CSAgentLobby.Delegates.UpdateCharaSelectDisplay>(CSAgentLobby.Addresses.UpdateCharaSelectDisplay.String, UpdateCharaSelectDisplayDetour);
+            updateCharaSelectDisplayHook = Hook<AgentLobby.Delegates.UpdateCharaSelectDisplay>(CSAgentLobby.Addresses.UpdateCharaSelectDisplay.String, UpdateCharaSelectDisplayDetour);
 
             // Called when the game is making a new character - if set by other hooks we force the flag to include a companionObject so we can display a mount
             createBattleCharacterHook = Hook<CSClientObjectManager.Delegates.CreateBattleCharacter>(CSClientObjectManager.Addresses.CreateBattleCharacter.String, CreateBattleCharacterDetour);
@@ -72,6 +72,8 @@ namespace TitleEdit.PluginServices.Lobby
                     Services.Log.Debug($"Resetting last character rotation {lastCharacterRotation}");
                 }
 
+                preventFadeIn = preventNextFadeIn;
+                preventNextFadeIn = true;
                 ResetCharacterAnimationState(preUpdateCharacter);
                 UpdateCharacter();
             }
@@ -95,11 +97,11 @@ namespace TitleEdit.PluginServices.Lobby
                     // if needed we force draw character and mount cause they're weird sometimes
                     if (CurrentCharacter->RenderFlags != 0 && CurrentCharacter->RenderFlags != (VisibilityFlags)0x40 && CurrentCharacter->IsReadyToDraw() && CurrentCharacter->Visibility == 0)
                     {
-                        Services.Log.Debug($"Drawing character {(nint)CurrentCharacter:X} {CurrentCharacter->RenderFlags:X}");
+                        Services.Log.Verbose($"Drawing character {(nint)CurrentCharacter:X} {CurrentCharacter->RenderFlags:X}");
                         CurrentCharacter->EnableDraw();
                         if (CurrentCharacter->IsMounted() && CurrentCharacter->ChildObject != null && CurrentCharacter->ChildObject->IsReadyToDraw())
                         {
-                            Services.Log.Debug($"Drawing companion {(nint)CurrentCharacter->ChildObject:X} {CurrentCharacter->ChildObject->RenderFlags:X}");
+                            Services.Log.Verbose($"Drawing companion {(nint)CurrentCharacter->ChildObject:X} {CurrentCharacter->ChildObject->RenderFlags:X}");
                             CurrentCharacter->ChildObject->EnableDraw();
                         }
                     }
@@ -143,6 +145,8 @@ namespace TitleEdit.PluginServices.Lobby
             Services.CharactersService.SaveCharacters();
 
             *FFXIVClientStructs.FFXIV.Client.UI.Agent.CharaSelectCharacterList.StaticAddressPointers.ppGetCurrentCharacter = GetCurrentHoveredCharacter();
+            hideOnNextAnimation = true;
+            preventFadeIn = false;
             Services.Log.Debug($"Set current char to {(nint)(*FFXIVClientStructs.FFXIV.Client.UI.Agent.CharaSelectCharacterList.StaticAddressPointers.ppGetCurrentCharacter):X}");
             UpdateCharacter(true);
             RotateCharacter();
@@ -216,10 +220,12 @@ namespace TitleEdit.PluginServices.Lobby
             creatingCharSelectGameObjects = true;
             charSelectWorldPreviewEventHandlerHook.Original(p1, p2, p3, p4);
             creatingCharSelectGameObjects = false;
+            hideOnNextAnimation = true;
+            preventNextFadeIn = false;
         }
 
         // Make sure characters are created with companion slot (for mounts) and positioned properly
-        private uint CreateBattleCharacterDetour(ClientObjectManager* thisPtr, uint index, byte assignCompanion)
+        private uint CreateBattleCharacterDetour(CSClientObjectManager* thisPtr, uint index, byte assignCompanion)
         {
             var result = createBattleCharacterHook.Original(thisPtr, index, creatingCharSelectGameObjects ? (byte)1 : assignCompanion);
             if (creatingCharSelectGameObjects)

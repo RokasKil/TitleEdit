@@ -59,13 +59,23 @@ public unsafe partial class LobbyService
     private bool animationSkipIntro = false;
     private bool animationSkipLoop = false;
 
+    // Tracks characters with disabled physics
     private readonly HashSet<IntPtr> debonedCharacters = [];
     private ulong? contentIdToDebone = null;
 
+    // Tracks enqueued pose information (after emoting/drawing weapon)
     private double queuedPoseDelay;
     private byte queuedPoseId;
     private EmoteController.PoseType queuedPoseType;
     private ulong? contentIdToPose;
+
+    // Set when switching worlds, there's an issue where a character will tpose for a frame or so before animating
+    // this hides the character via SetVisibility until it's timeline has progressed at least a single frame
+    private bool hideOnNextAnimation = false;
+    // Should prevent the gameobject fade in via getRedrawTransitionOpacityHook, the idea is to prevent fade in when switching characters within the same world
+    // when we redraw because of SkipIntro animations but keep it when switching between worlds because that's how vanilla does it
+    private bool preventNextFadeIn = true;
+    private bool preventFadeIn = true;
 
     private void HookAnimation()
     {
@@ -95,7 +105,15 @@ public unsafe partial class LobbyService
     private void AnimationTick()
     {
         if (LobbyType != GameLobbyType.CharaSelect) return;
+        if (CurrentCharacter != null && CurrentCharacter->Visibility != 0)
+        {
+            var timeline = CurrentCharacter->Timeline.TimelineSequencer.GetSchedulerTimeline(BaseTimelineSlot);
+            if (timeline != null && timeline->CurrentTimestamp != 0)
+                CurrentCharacter->SetVisibility(0);
+        }
+
         if (contentIdToPose == null) return;
+
         if (contentIdToPose != CurrentContentId)
         {
             ClearPoseQueue();
@@ -119,6 +137,12 @@ public unsafe partial class LobbyService
         Services.Log.Debug($"Animating {contentId:X}: {model.AnimationType} {model.EmoteId} {model.FaceId} {model.CPose} {model.SkipIntro}");
         SetupCharacterAnimations(character, contentId);
         ResetCharacterAnimationState(character);
+        if (hideOnNextAnimation)
+        {
+            CurrentCharacter->SetVisibility(1);
+            hideOnNextAnimation = false;
+        }
+
         ClearPoseQueue();
         if (model is { DisablePhysics: false, SkipIntro: false } && debonedCharacters.Contains((IntPtr)character))
         {
@@ -290,7 +314,10 @@ public unsafe partial class LobbyService
     {
         getRedrawTransitionOpacityHook.Original(unk, modelOpacity, lodOpacity);
         if (LobbyType != GameLobbyType.CharaSelect) return;
-        *modelOpacity = 1f;
+        if (preventFadeIn)
+            *modelOpacity = 1f;
+        else if (Math.Abs(*modelOpacity - 1f) < 0.01f)
+            preventFadeIn = true;
         if (contentIdToDebone == null) return;
         if (contentIdToDebone == CurrentContentId && CurrentCharacter != null)
             DeboneCharacter(CurrentCharacter);
