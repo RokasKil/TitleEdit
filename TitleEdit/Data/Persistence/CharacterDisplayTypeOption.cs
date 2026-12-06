@@ -1,4 +1,5 @@
 using System;
+using TitleEdit.Utility;
 
 namespace TitleEdit.Data.Persistence
 {
@@ -10,10 +11,13 @@ namespace TitleEdit.Data.Persistence
 
     public enum CharacterDisplayType
     {
+        [EnumTranslation("Last location")]
         LastLocation,
         Preset,
         [Obsolete]
         AetherialSea,
-        Random
+        Random,
+        [EnumTranslation("Unspecified")]
+        Unspecified
     }
 }

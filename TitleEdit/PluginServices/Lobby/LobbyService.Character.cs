@@ -1,9 +1,9 @@
-using Dalamud.Hooking;
-using FFXIVClientStructs.FFXIV.Client.Game.Object;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Dalamud.Hooking;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel.Sheets;
 using TitleEdit.Data.Character;
 using TitleEdit.Data.Lobby;
@@ -45,7 +45,7 @@ namespace TitleEdit.PluginServices.Lobby
             // We had proper methods to hook but they got inlined with release of DT so now we're polling
             // Client::UI::Agent::AgentLobby.UpdateCharaSelectDisplay
 
-            updateCharaSelectDisplayHook = Hook<CSAgentLobby.Delegates.UpdateCharaSelectDisplay>(CSAgentLobby.Addresses.UpdateCharaSelectDisplay.String, UpdateCharaSelectDisplayDetour);
+            updateCharaSelectDisplayHook = Hook<AgentLobby.Delegates.UpdateCharaSelectDisplay>(CSAgentLobby.Addresses.UpdateCharaSelectDisplay.String, UpdateCharaSelectDisplayDetour);
 
             // Called when the game is making a new character - if set by other hooks we force the flag to include a companionObject so we can display a mount
             createBattleCharacterHook = Hook<CSClientObjectManager.Delegates.CreateBattleCharacter>(CSClientObjectManager.Addresses.CreateBattleCharacter.String, CreateBattleCharacterDetour);
@@ -72,6 +72,9 @@ namespace TitleEdit.PluginServices.Lobby
                     Services.Log.Debug($"Resetting last character rotation {lastCharacterRotation}");
                 }
 
+                preventFadeIn = preventNextFadeIn;
+                preventNextFadeIn = true;
+                ResetCharacterAnimationState(preUpdateCharacter);
                 UpdateCharacter();
             }
 
@@ -92,13 +95,13 @@ namespace TitleEdit.PluginServices.Lobby
                     }
 
                     // if needed we force draw character and mount cause they're weird sometimes
-                    if (CurrentCharacter->RenderFlags != 0 && CurrentCharacter->RenderFlags != (VisibilityFlags)0x40 && CurrentCharacter->IsReadyToDraw())
+                    if (CurrentCharacter->RenderFlags != 0 && CurrentCharacter->RenderFlags != (VisibilityFlags)0x40 && CurrentCharacter->IsReadyToDraw() && CurrentCharacter->Visibility == 0)
                     {
-                        Services.Log.Debug($"Drawing character {(nint)CurrentCharacter:X} {CurrentCharacter->RenderFlags:X}");
+                        Services.Log.Verbose($"Drawing character {(nint)CurrentCharacter:X} {CurrentCharacter->RenderFlags:X}");
                         CurrentCharacter->EnableDraw();
                         if (CurrentCharacter->IsMounted() && CurrentCharacter->ChildObject != null && CurrentCharacter->ChildObject->IsReadyToDraw())
                         {
-                            Services.Log.Debug($"Drawing companion {(nint)CurrentCharacter->ChildObject:X} {CurrentCharacter->ChildObject->RenderFlags:X}");
+                            Services.Log.Verbose($"Drawing companion {(nint)CurrentCharacter->ChildObject:X} {CurrentCharacter->ChildObject->RenderFlags:X}");
                             CurrentCharacter->ChildObject->EnableDraw();
                         }
                     }
@@ -142,6 +145,8 @@ namespace TitleEdit.PluginServices.Lobby
             Services.CharactersService.SaveCharacters();
 
             *FFXIVClientStructs.FFXIV.Client.UI.Agent.CharaSelectCharacterList.StaticAddressPointers.ppGetCurrentCharacter = GetCurrentHoveredCharacter();
+            hideOnNextAnimation = true;
+            preventFadeIn = false;
             Services.Log.Debug($"Set current char to {(nint)(*FFXIVClientStructs.FFXIV.Client.UI.Agent.CharaSelectCharacterList.StaticAddressPointers.ppGetCurrentCharacter):X}");
             UpdateCharacter(true);
             RotateCharacter();
@@ -150,18 +155,16 @@ namespace TitleEdit.PluginServices.Lobby
         // When loading a new scene force all character positions to the new location to avoid some camera jank when switching selected characters
         private void SetAllCharacterPostions()
         {
-            for (int i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == 0)
-                {
+                if (entry.ContentId == 0)
                     break;
-                }
 
-                var gameObject = ClientObjectManager->GetObjectByIndex((ushort)CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex);
-                if (gameObject != null)
+                var character = ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
+                if (character != null)
                 {
-                    Services.Log.Debug($"Setting position for {(IntPtr)gameObject:X}");
-                    gameObject->SetPosition(characterSelectLocationModel.Position.X, characterSelectLocationModel.Position.Y, characterSelectLocationModel.Position.Z);
+                    Services.Log.Debug($"Setting position for {(IntPtr)character:X}");
+                    character->SetPosition(characterSelectLocationModel.Position.X, characterSelectLocationModel.Position.Y, characterSelectLocationModel.Position.Z);
                 }
             }
         }
@@ -178,19 +181,19 @@ namespace TitleEdit.PluginServices.Lobby
         // Used to reset state when unloading
         private void ResetCharacters()
         {
-            for (int i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == 0)
-                {
+                if (entry.ContentId == 0)
                     break;
-                }
 
-                var clientObjectIndex = CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex;
-                var gameObject = ClientObjectManager->GetObjectByIndex((ushort)clientObjectIndex);
-                if (gameObject != null)
+                var character = ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
+                if (character != null)
                 {
-                    gameObject->SetPosition(0, 0, 0);
-                    ((Character*)gameObject)->Mount.CreateAndSetupMount(0, 0, 0, 0, 0, 0, 0);
+                    character->SetPosition(0, 0, 0);
+                    character->Mount.CreateAndSetupMount(0, 0, 0, 0, 0, 0, 0);
+                    ResetCharacterAnimationState(character);
+                    character->DisableDraw();
+                    character->EnableDraw();
                 }
             }
         }
@@ -217,10 +220,12 @@ namespace TitleEdit.PluginServices.Lobby
             creatingCharSelectGameObjects = true;
             charSelectWorldPreviewEventHandlerHook.Original(p1, p2, p3, p4);
             creatingCharSelectGameObjects = false;
+            hideOnNextAnimation = true;
+            preventNextFadeIn = false;
         }
 
         // Make sure characters are created with companion slot (for mounts) and positioned properly
-        private uint CreateBattleCharacterDetour(ClientObjectManager* thisPtr, uint index, byte assignCompanion)
+        private uint CreateBattleCharacterDetour(CSClientObjectManager* thisPtr, uint index, byte assignCompanion)
         {
             var result = createBattleCharacterHook.Original(thisPtr, index, creatingCharSelectGameObjects ? (byte)1 : assignCompanion);
             if (creatingCharSelectGameObjects)
@@ -241,12 +246,10 @@ namespace TitleEdit.PluginServices.Lobby
                 return null;
             }
 
-            for (var i = 0; i < CharaSelectCharacterList->CharacterMapping.Length; i++)
+            foreach (var entry in CharaSelectCharacterList->CharacterMapping)
             {
-                if (CharaSelectCharacterList->CharacterMapping[i].ContentId == CurrentContentId)
-                {
-                    return (Character*)ClientObjectManager->GetObjectByIndex((ushort)CharaSelectCharacterList->CharacterMapping[i].ClientObjectIndex);
-                }
+                if (entry.ContentId == CurrentContentId)
+                    return ClientObjectManager->GetObjectByIndex((ushort)entry.ClientObjectIndex);
             }
 
             return null;
@@ -282,6 +285,9 @@ namespace TitleEdit.PluginServices.Lobby
                     {
                         SetupMount(CurrentCharacter, CurrentContentId, characterSelectLocationModel);
                     }
+
+                    if (!loadingScene)
+                        Animate();
                 }
             }
             else

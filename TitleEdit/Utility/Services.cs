@@ -45,6 +45,8 @@ namespace TitleEdit.Utility
         public static IObjectTable ObjectTable { get; set; } = null!;
         [PluginService]
         public static IPlayerState PlayerState { get; set; } = null!;
+        [PluginService]
+        public static IUnlockState UnlockState { get; set; } = null!;
         public static IDalamudPluginInterface PluginInterface { get; set; } = null!;
         public static ConfigurationService ConfigurationService { get; set; } = null!;
         public static LayoutService LayoutService { get; set; } = null!;
@@ -61,6 +63,8 @@ namespace TitleEdit.Utility
         public static GroupService GroupService { get; set; } = null!;
         public static ExpansionService ExpansionService { get; set; } = null!;
         public static HousingService HousingService { get; set; } = null!;
+        public static EmoteService EmoteService { get; set; } = null!;
+        public static IconService IconService { get; set; } = null!;
         public static Plugin Plugin { get; set; } = null!;
 
         private static List<AbstractService> ServiceList = [];
@@ -88,6 +92,8 @@ namespace TitleEdit.Utility
                 ServiceList.Add(GroupService = new());
                 ServiceList.Add(ExpansionService = new());
                 ServiceList.Add(HousingService = new());
+                ServiceList.Add(EmoteService = new());
+                ServiceList.Add(IconService = new());
             }
             catch
             {

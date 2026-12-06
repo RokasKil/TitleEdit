@@ -1,13 +1,13 @@
-using Dalamud.Interface;
-using Dalamud.Interface.Components;
-using Dalamud.Interface.ImGuiFileDialog;
-using Dalamud.Interface.Utility.Raii;
-using Dalamud.Bindings.ImGui;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.ImGuiFileDialog;
+using Dalamud.Interface.Utility.Raii;
 using Lumina.Excel.Sheets;
 using TitleEdit.Data.BGM;
 using TitleEdit.Data.Character;
@@ -28,8 +28,8 @@ namespace TitleEdit.Windows.Tabs
         private bool liveEditing = false;
         private LocationType liveEditingLocationType;
 
-        private readonly Dictionary<uint, string> mounts;
-        private readonly Dictionary<byte, string> weathers;
+        private readonly Dictionary<uint, (string, uint)> mounts;
+        private readonly Dictionary<byte, (string, uint)> weathers;
 
         private readonly FileDialogManager fileDialogManager = new();
 
@@ -39,10 +39,10 @@ namespace TitleEdit.Windows.Tabs
             {
                 if (mount.RowId == 0)
                 {
-                    return "0 - None";
+                    return ("None", (uint)0);
                 }
 
-                return $"{mount.RowId} - " + string.Join(" ", mount.Singular.ExtractText().Split().Select(part =>
+                return (string.Join(" ", mount.Singular.ExtractText().Split().Select(part =>
                 {
                     if (part.Length > 0)
                     {
@@ -50,10 +50,10 @@ namespace TitleEdit.Windows.Tabs
                     }
 
                     return part;
-                }));
+                })), mount.Icon);
             });
 
-            weathers = Services.DataManager.GetExcelSheet<Weather>()!.ToDictionary(weather => (byte)weather.RowId, weather => $"{weather.RowId} - {(!string.IsNullOrEmpty(weather.Name.ExtractText()) ? weather.Name : "Unknown")}");
+            weathers = Services.DataManager.GetExcelSheet<Weather>()!.ToDictionary(weather => (byte)weather.RowId, weather => ($"{weather.RowId} - {(weather.Name.IsEmpty ? "Unknown" : weather.Name.ToString())}", (uint)weather.Icon));
         }
 
         public override void Draw()
@@ -232,15 +232,14 @@ namespace TitleEdit.Windows.Tabs
             }
 #endif
             // Weather
-            var weatherId = weathers.ContainsKey(preset.LocationModel.WeatherId) ? preset.LocationModel.WeatherId : 2;
-            GuiUtils.Combo($"Weather", weathers[preset.LocationModel.WeatherId], () =>
+            GuiUtils.Combo($"Weather", weathers[preset.LocationModel.WeatherId].Item1, () =>
             {
                 foreach (var rowId in Services.WeatherService.GetWeathers(preset.LocationModel.TerritoryPath))
                 {
                     if (weathers.TryGetValue(rowId, out var weather))
                     {
                         using var id = ImRaii.PushId(rowId);
-                        if (ImGui.Selectable(weather, rowId == preset.LocationModel.WeatherId))
+                        if (GuiUtils.FilterIconSelectable(weather.Item1, weather.Item2, rowId == preset.LocationModel.WeatherId))
                         {
                             preset.LocationModel.WeatherId = rowId;
                             UpdateLiveEdit();
@@ -261,7 +260,7 @@ namespace TitleEdit.Windows.Tabs
                     preset.LocationModel.WeatherId = Services.WeatherService.WeatherId;
                 }
 
-                GuiUtils.HoverTooltip($"Current weather: {weathers[Services.WeatherService.WeatherId]}");
+                GuiUtils.HoverTooltip($"Current weather: {weathers[Services.WeatherService.WeatherId].Item1}");
             }
 
             // Time
@@ -430,7 +429,7 @@ namespace TitleEdit.Windows.Tabs
 
                 // Mount
                 var mountId = mounts.ContainsKey(preset.LocationModel.Mount.MountId) ? preset.LocationModel.Mount.MountId : 0;
-                var mountLabel = preset.LocationModel.Mount.LastLocationMount ? "Last used mount" : mounts[mountId];
+                var mountLabel = preset.LocationModel.Mount.LastLocationMount ? "Last used mount" : mounts[mountId].Item1;
                 if (GuiUtils.FilterCombo($"Mount", mountLabel, () =>
                     {
                         if (GuiUtils.FilterSelectable($"Last used mount", preset.LocationModel.Mount.LastLocationMount))
@@ -445,7 +444,7 @@ namespace TitleEdit.Windows.Tabs
                         {
                             if (Services.MountService.Mounts.Contains(entry.Key))
                             {
-                                if (GuiUtils.FilterSelectable($"{entry.Value}##{entry.Key}", !preset.LocationModel.Mount.LastLocationMount && entry.Key == mountId))
+                                if (GuiUtils.FilterIconSelectable($"{entry.Value.Item1}##{entry.Key}", entry.Value.Item2, !preset.LocationModel.Mount.LastLocationMount && entry.Key == mountId))
                                 {
                                     preset.LocationModel.Mount = new()
                                     {
@@ -464,7 +463,6 @@ namespace TitleEdit.Windows.Tabs
                     Services.LobbyService.UpdateLiveEditCharacterMount();
                 }
 
-                ImGuiComponents.HelpMarker("You can only select mounts you have unlocked across all of your characters\nTry logging into each character if you think any are missing");
                 if (Services.ObjectTable.LocalPlayer != null)
                 {
                     ImGui.SameLine();
@@ -477,8 +475,40 @@ namespace TitleEdit.Windows.Tabs
                             Services.LocationService.SetMount(ref preset.LocationModel, &character->Character);
                         }
 
-                        GuiUtils.HoverTooltip($"Current mount: {mounts[character->Character.Mount.MountId]}" + (character->Character.Mount.MountId == 1 ? "\nThis will also save your chocobo's gear and color" : ""));
+                        GuiUtils.HoverTooltip($"Current mount: {mounts[character->Character.Mount.MountId].Item1}" + (character->Character.Mount.MountId == 1 ? "\nThis will also save your chocobo's gear and color" : ""));
                     }
+                }
+
+                ImGuiComponents.HelpMarker("You can only select mounts you have unlocked on any of your characters\nTry logging into each character if you think any are missing");
+
+                // Animation
+                if (GuiUtils.DrawAnimationControls($"Emote", ref preset.LocationModel.Animation, true,
+                        () =>
+                        {
+                            ImGuiComponents.HelpMarker("You can only select emotes you have unlocked on any of your characters\nTry logging into each character if you think any are missing");
+                            if (Services.ObjectTable.LocalPlayer == null) return;
+                            ImGui.SameLine();
+                            ImGui.SetCursorPosX(buttonPosX);
+                            if (ImGui.Button($"Apply current##Emote"))
+                            {
+                                preset.LocationModel.Animation = Services.EmoteService.GetCurrentAnimation();
+                            }
+
+                            GuiUtils.HoverTooltip(() =>
+                            {
+                                var animation = Services.EmoteService.GetCurrentAnimation(true);
+                                var message = $"Current emote state: {animation.AnimationType.ToText()}";
+                                if (animation.EmoteId != 0 && Services.DataManager.Excel.GetSheet<Emote>().TryGetRow(animation.EmoteId, out var emote))
+                                    message += $"\nEmote: {emote.Name}";
+                                if (Services.EmoteService.GetPoseType(animation) != null)
+                                    message += $"\nPose: {GuiUtils.PoseLabel(animation.CPose)}";
+                                ImGui.Text(message);
+                            });
+                        }
+                    ))
+                {
+                    UpdateLiveEdit();
+                    Services.LobbyService.UpdateLiveEditCharacterAnimation();
                 }
 
                 //Setting overrides
@@ -817,6 +847,7 @@ namespace TitleEdit.Windows.Tabs
             preset.LocationModel.Position = Services.ObjectTable.LocalPlayer!.Position;
             preset.LocationModel.Rotation = Services.ObjectTable.LocalPlayer!.Rotation;
             preset.LocationModel.TitleScreenLogo = TitleScreenLogo.Dawntrail;
+            preset.LocationModel.Animation = Services.EmoteService.GetCurrentAnimation();
             unsafe
             {
                 preset.LocationModel.Fov = Services.CameraService.CurrentCamera->Camera.SceneCamera.RenderCamera->FoV;

@@ -1,7 +1,7 @@
+using System;
+using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility.Raii;
-using Dalamud.Bindings.ImGui;
-using System;
 using TitleEdit.Utility;
 
 namespace TitleEdit.Windows.Tabs
@@ -58,6 +58,16 @@ namespace TitleEdit.Windows.Tabs
                 }
 
                 color.Pop();
+
+                SettingCheckbox($"Save emote", ref Services.ConfigurationService.SaveAnimation);
+                using (ImRaii.Enabled()) ImGuiComponents.HelpMarker("Saves your /cpose type, drawn weapon state and looping emotes like dances and sitting.");
+                using (ImRaii.Disabled(!Services.ConfigurationService.SaveAnimation))
+                {
+                    SettingCheckbox($"Disable character physics", ref Services.ConfigurationService.SaveAnimationDisablePhysics);
+                    using (ImRaii.Enabled()) ImGuiComponents.HelpMarker("Some emotes or poses can cause excessive jiggling, check this to disable physics if that bothers you.\nThis only affects character select screen when this specific Last Location preset is used.");
+                    SettingCheckbox($"Save idle state as unspecified", ref Services.ConfigurationService.SaveAnimationIdleAsUnspecified);
+                    using (ImRaii.Enabled()) ImGuiComponents.HelpMarker("Saves the base standing pose as an unspecified emote which allows your global emote setting to override it.\nUseful when you want the plugin to remember that you were sitting on a bench but still play something else when you were just standing.");
+                }
 
                 SettingCheckbox($"Save mount", ref Services.ConfigurationService.SaveMount);
                 SettingCheckbox($"Save song", ref Services.ConfigurationService.SaveBgm);

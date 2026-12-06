@@ -4,6 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using Dalamud.Bindings.ImGui;
 using System;
 using System.Numerics;
+using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
 
 namespace TitleEdit.Windows;
@@ -15,7 +16,7 @@ public class MainWindow : Window, IDisposable
     // but for ImGui the ID is "My Amazing Window##With a hidden ID"
     public MainWindow()
         : base("My Amazing Debug Window##TitleScreen",
-               ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
+            ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
         SizeConstraints = new WindowSizeConstraints
         {
@@ -26,8 +27,11 @@ public class MainWindow : Window, IDisposable
 
     private float test1 = 0;
     private float test2 = 0;
+    private AnimationModel animationModel;
 
-    public void Dispose() { }
+    public void Dispose()
+    {
+    }
 
     public override void Draw()
     {
@@ -99,6 +103,13 @@ public class MainWindow : Window, IDisposable
             }
 
             ImGui.Checkbox("Ignore seasonal date checks", ref Services.ConfigurationService.IgnoreSeasonalDateCheck);
+            GuiUtils.DrawAnimationControls("Test animations controls", ref animationModel, true);
+            if (ImGui.Button("Animate"))
+            {
+                Services.LobbyService.Animate();
+            }
+
+            ImGui.Text($"IsCharacterIdle: {Services.LobbyService.CurrentCharacter != null && Services.LobbyService.IsCharacterIdle(Services.LobbyService.CurrentCharacter)}");
         }
     }
 }

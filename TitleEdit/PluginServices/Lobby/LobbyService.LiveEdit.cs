@@ -126,6 +126,14 @@ namespace TitleEdit.PluginServices.Lobby
             }
         }
 
+        public void UpdateLiveEditCharacterAnimation()
+        {
+            if (ShouldLiveEditCharacterSelect && CurrentCharacter != null)
+            {
+                Animate();
+            }
+        }
+
 
         public void StopLiveEdit(LocationType locationType)
         {

@@ -4,6 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.FFXIV.Common.Math;
 using System;
+using Dalamud.Utility.Numerics;
 using TitleEdit.Data.Camera;
 using TitleEdit.Data.Lobby;
 using TitleEdit.Data.Persistence;
@@ -54,7 +55,7 @@ namespace TitleEdit.PluginServices.Lobby
         private float lastLowPoint;
         private float lastMidPoint;
         private float lastHighPoint;
-        private Vector3 lastLookAt;
+        private System.Numerics.Vector3 lastLookAt;
 
         // Is lobby camera max zoom modified
         private bool cameraModified = false;
@@ -119,13 +120,14 @@ namespace TitleEdit.PluginServices.Lobby
         {
             var drawObject = (CharacterBase*)currentChar->GetDrawObject();
             Vector3 lookAt;
-            if (drawObject != null && drawObject->DrawObject.IsVisible && CameraFollowMode == CameraFollowMode.ModelPosition)
+            if (drawObject != null && drawObject->DrawObject.IsVisible)
             {
-                lookAt = drawObject->Skeleton->Transform.Position;
+                lookAt = CameraFollowMode == CameraFollowMode.ModelPosition ? drawObject->Skeleton->Transform.Position : currentChar->Position;
             }
             else
             {
-                lookAt = currentChar->Position;
+                CameraLookAtLastPosition();
+                return;
             }
 
             // If drawobject is already made but curve is not enabled that means the game skipped telling camera that we have a character selected
@@ -136,7 +138,7 @@ namespace TitleEdit.PluginServices.Lobby
                 lobbyCameraCharacterSelectedNative();
             }
 
-            //Services.Log.Verbose($"[CameraFollowCharacter] {currentChar->IsReadyToDraw()} {currentChar->RenderFlags} {(drawObject != null ? drawObject->DrawObject.IsVisible : null)}");
+            // Services.Log.Debug($"[CameraFollowCharacter] {lookAt} {Services.CameraService.LobbyCamera->LobbyCamera.Camera.CameraBase.SceneCamera.LookAtVector.Y} {Services.CameraService.LobbyCamera->LowPoint.Value} {Services.CameraService.LobbyCamera->MidPoint.Value} {Services.CameraService.LobbyCamera->HighPoint.Value} {drawObject->Flags:X}");
             lookAt.Y = Services.CameraService.LobbyCamera->LobbyCamera.Camera.CameraBase.SceneCamera.LookAtVector.Y;
             Services.CameraService.LobbyCamera->LobbyCamera.Camera.CameraBase.SceneCamera.LookAtVector = OffsetPosition(lookAt);
             lastLowPoint = Services.CameraService.LobbyCamera->LowPoint.Value;
@@ -148,6 +150,7 @@ namespace TitleEdit.PluginServices.Lobby
         // Sets default LookAt and Curve values for currently loaded chracter select location
         private void ResetLastCameraLookAtValues()
         {
+            Services.Log.Debug($"[ResetLastCameraLookAtValues] {characterSelectLocationModel.Position}");
             lastLowPoint = LookAtCurveMagicNumbers.X + characterSelectLocationModel.Position.Y;
             lastMidPoint = LookAtCurveMagicNumbers.Y + characterSelectLocationModel.Position.Y;
             lastHighPoint = LookAtCurveMagicNumbers.Z + characterSelectLocationModel.Position.Y;
@@ -244,12 +247,15 @@ namespace TitleEdit.PluginServices.Lobby
         // Is called when a scene is loaded I think
         private void LobbySceneLoadedDetour(ulong p1, int p2, float p3, ushort p4, uint p5, uint p6, uint p7)
         {
+            loadingScene = false;
             Services.Log.Debug($"[LobbySceneLoaded] {p1:X} {p2:X} {p3} {p4:X} {p5:X} {p6:X} {p7:X}");
             lobbySceneLoadedHook.Original(p1, p2, p3, p4, p5, p6, p7);
             if (CurrentLobbyMap == GameLobbyType.CharaSelect)
             {
+                ResetLastCameraLookAtValues();
                 SetCameraRotation();
                 ShowToastNotification(characterSelectLocationModel.ToastNotificationText);
+                Animate();
             }
         }
 

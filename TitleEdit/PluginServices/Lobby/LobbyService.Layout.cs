@@ -121,9 +121,9 @@ namespace TitleEdit.PluginServices.Lobby
 
             if (model is { SaveFestivals: true, Festivals: not null })
             {
-                fixed (GameMain.Festival* pFestivals = new GameMain.Festival[LocationModel.FESTIVAL_COUNT])
+                fixed (GameMain.Festival* pFestivals = new GameMain.Festival[LocationModel.FestivalCount])
                 {
-                    for (int i = 0; i < LocationModel.FESTIVAL_COUNT; i++)
+                    for (int i = 0; i < LocationModel.FestivalCount; i++)
                     {
                         pFestivals[i].Id = model.Festivals[i].Id;
                         pFestivals[i].Phase = model.Festivals[i].Phase;
@@ -135,7 +135,7 @@ namespace TitleEdit.PluginServices.Lobby
             else
             {
                 Services.Log.Debug("Unsetting festivals");
-                fixed (GameMain.Festival* pFestivals = new GameMain.Festival[LocationModel.FESTIVAL_COUNT])
+                fixed (GameMain.Festival* pFestivals = new GameMain.Festival[LocationModel.FestivalCount])
                 {
                     Services.LayoutService.LayoutManager->SetActiveFestivals(pFestivals);
                 }

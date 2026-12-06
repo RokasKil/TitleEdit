@@ -1,10 +1,3 @@
-using Dalamud.Game.ClientState.Conditions;
-using Dalamud.Plugin.Services;
-using Dalamud.Utility;
-using FFXIVClientStructs.FFXIV.Client.Game.Character;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
-using Lumina.Excel.Sheets;
-using Newtonsoft.Json;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,7 +5,14 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Threading.Tasks;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Plugin.Services;
+using Dalamud.Utility;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
+using FFXIVClientStructs.FFXIV.Client.System.Framework;
+using Lumina.Excel.Sheets;
+using Newtonsoft.Json;
 using TitleEdit.Data.Character;
 using TitleEdit.Data.Layout;
 using TitleEdit.Data.Persistence;
@@ -20,19 +20,20 @@ using TitleEdit.Extensions;
 using TitleEdit.Utility;
 using static FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer;
 using Festival = TitleEdit.Data.Persistence.Festival;
+using Task = System.Threading.Tasks.Task;
 
 namespace TitleEdit.PluginServices
 {
     public class LocationService : AbstractService
     {
-        private readonly static Regex FileNameRegex = new("^([A-F0-9]{16})\\.json$", RegexOptions.IgnoreCase);
+        private static readonly Regex FileNameRegex = new("^([A-F0-9]{16})\\.json$", RegexOptions.IgnoreCase);
 
         //Move this to a different service?
         public unsafe ushort TimeOffset
         {
             get
             {
-                long etS = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance()->ClientTime.EorzeaTime;
+                long etS = Framework.Instance()->ClientTime.EorzeaTime;
                 var et = DateTimeOffset.FromUnixTimeSeconds(etS);
                 return (ushort)((et.Hour * 100) + et.Minute);
             }
@@ -168,6 +169,7 @@ namespace TitleEdit.PluginServices
                         locationModel.Estate = null;
                     }
 
+                    locationModel.Animation = Services.EmoteService.GetCurrentAnimation(true);
                     locations[lastContentId] = locationModel;
                 }
                 else
@@ -354,9 +356,9 @@ namespace TitleEdit.PluginServices
 
         public void Validate(LocationModel locationModel)
         {
-            if (locationModel.Version != LocationModel.CURRENT_VERSION)
+            if (locationModel.Version != LocationModel.CurrentVersion)
             {
-                throw new($"Location Version is not valid {LocationModel.CURRENT_VERSION}");
+                throw new($"Location Version is not valid {LocationModel.CurrentVersion}");
             }
 
             if (locationModel.TitleScreenOverride == null)
@@ -376,9 +378,9 @@ namespace TitleEdit.PluginServices
                     throw new($"Location has both plot and estate data defined");
                 }
 
-                if (locationModel.Festivals != null && locationModel.Festivals.Length != LocationModel.FESTIVAL_COUNT)
+                if (locationModel.Festivals != null && locationModel.Festivals.Length != LocationModel.FestivalCount)
                 {
-                    throw new($"Location has an invalid festival count {locationModel.Festivals.Length}, should be {LocationModel.FESTIVAL_COUNT}");
+                    throw new($"Location has an invalid festival count {locationModel.Festivals.Length}, should be {LocationModel.FestivalCount}");
                 }
             }
             else if (!locationModel.TitleScreenOverride.IsInAvailableExpansion())

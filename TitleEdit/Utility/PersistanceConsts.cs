@@ -10,6 +10,7 @@ namespace TitleEdit.Utility
         public static readonly string DataFolder = "data";
         public static readonly string CharactersName = "characters.json";
         public static readonly string MountsName = "mounts.json";
+        public static readonly string EmotesName = "emotes.json";
         public static readonly string CharacterLocationsFolder = "characters";
         public static readonly string GroupsFolder = "groups";
     }
