@@ -9,7 +9,6 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Physics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Interop;
 using Lumina.Excel.Sheets.Experimental;
-using TitleEdit.Data.Animation;
 using TitleEdit.Data.Lobby;
 using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
@@ -42,19 +41,18 @@ public unsafe partial class LobbyService
     // Not sure what the byte params do, always pass 0
     [Signature("E9 ?? ?? ?? ?? 48 8B 43 ?? 0F B6 88")]
     private readonly delegate* unmanaged<EmoteController*, byte, byte, void> stopEmote = null!;
+    // TODO: Swap with CS one, once it's merged 
+    [Signature("E8 ?? ?? ?? ?? 66 89 7B ?? EB")]
+    private readonly delegate* unmanaged<EmoteController*, EmoteController.PoseType, byte, EmoteController.PlayEmoteOption*, void> setPose = null!;
 
     private Hook<TimelineContainer.Delegates.PlayActionTimeline> playActionTimelineHook = null!;
     private Hook<CharacterFinalizerDelegate> characterFinalizerHook = null!;
     private Hook<GetRedrawTransitionOpacityDelegate> getRedrawTransitionOpacityHook = null!;
-
-    private delegate IntPtr TimelineGroupPlayActionDelegate(ulong param1, ulong param2, AnimationSettings* infoData, uint param4, ulong param5, ulong param6, byte param7);
-
+    private MemoryRewriter? drawOffsetNopRewriter;
 
     private delegate void GetRedrawTransitionOpacityDelegate(IntPtr unk, float* f1, float* f2);
 
     private delegate void CharacterFinalizerDelegate(Character* character);
-
-    private MemoryRewriter? drawOffsetNopRewriter;
 
     private bool animationSkipIntro = false;
     private bool animationSkipLoop = false;
@@ -69,7 +67,7 @@ public unsafe partial class LobbyService
     private EmoteController.PoseType queuedPoseType;
     private ulong? contentIdToPose;
 
-    // Set when switching worlds, there's an issue where a character will tpose for a frame or so before animating
+    // Set when switching worlds, there's an issue where a character will t-pose for a frame or so before animating
     // this hides the character via SetVisibility until it's timeline has progressed at least a single frame
     private bool hideOnNextAnimation = false;
     // Should prevent the gameobject fade in via getRedrawTransitionOpacityHook, the idea is to prevent fade in when switching characters within the same world
@@ -124,7 +122,7 @@ public unsafe partial class LobbyService
         queuedPoseDelay -= Services.Framework.UpdateDelta.TotalSeconds;
         if (queuedPoseDelay > 0) return;
         ClearPoseQueue();
-        CurrentCharacter->EmoteController.SetPose(queuedPoseType, queuedPoseId);
+        setPose(&CurrentCharacter->EmoteController, queuedPoseType, queuedPoseId, null);
     }
 
     public void Animate() => Animate(CurrentCharacter, CurrentContentId, characterSelectLocationModel);
@@ -186,7 +184,7 @@ public unsafe partial class LobbyService
             using var skipIntro = SkipAnimationIntro(model.SkipIntro);
             var options = new EmoteController.PlayEmoteOption();
             character->EmoteController.PlayEmote(poseId.Value, &options);
-            character->EmoteController.SetPose(poseType!.Value, model.CPose);
+            setPose(&character->EmoteController, poseType!.Value, model.CPose, null);
             // updateCharacterAnimations(character);
         }
         else if (model.AnimationType == AnimationType.Emote)
