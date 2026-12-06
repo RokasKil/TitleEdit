@@ -73,7 +73,7 @@ public unsafe partial class LobbyService
         playActionTimelineHook = Hook<TimelineContainer.Delegates.PlayActionTimeline>(TimelineContainer.Addresses.PlayActionTimeline.String, PlayActionTimelineHookDetour);
         // Used to remove entires from debonedCharacters so we don't mess with characters created later 
         characterFinalizerHook = Hook<CharacterFinalizerDelegate>("48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8D 05 ?? ?? ?? ?? 48 8B D9 48 89 01 48 8D 05 ?? ?? ?? ?? 48 89 81 ?? ?? ?? ?? 48 81 C1", CharacterFinalizerHookDetour);
-        // When a character is getting redrawn this method gets called to check if what the opacity should be, we use this to make character appear instantly instead of fading in
+        // When a character is getting redrawn this method gets called to check what the opacity should be, we use this to make character appear instantly instead of fading in
         getRedrawTransitionOpacityHook = Hook<GetRedrawTransitionOpacityDelegate>("E8 ?? ?? ?? ?? 0F B6 46 ?? 33 D2 44 0F B6 76", GetRedrawTransitionOpacityHookDetour);
         // There is a method that gets called by LobbyAgent every frame that resets the character draw offset when hovering over a world
         // this messes with emotes like /sit that set the offset themselves so we just nop the SetDrawOffset call, I haven't seen any other consequences of this
@@ -84,7 +84,6 @@ public unsafe partial class LobbyService
     {
         var characterAnimationOverride = Services.ConfigurationService.GetCharacterAnimationOverride(contentId);
         var globalAnimationOverride = Services.ConfigurationService.Animation;
-        Services.Log.Info($"[GetAnimationModel] c:{characterAnimationOverride?.AnimationType} g:{globalAnimationOverride.AnimationType} o:{Services.ConfigurationService.OverridePresetAnimation} m:{model.Animation.AnimationType}");
         return characterAnimationOverride ??
                (Services.ConfigurationService.OverridePresetAnimation ||
                 model.Animation.AnimationType == AnimationType.Unspecified
@@ -117,7 +116,7 @@ public unsafe partial class LobbyService
         if (character == null) return;
         var model = GetAnimationModel(contentId, locationModel);
         var poseType = Services.EmoteService.GetPoseType(model);
-        Services.Log.Debug($"Animating {contentId:X}: {model.AnimationType} {model.EmoteId} {model.FaceId} {model.CPose} {model.SkipIntro} {Services.LayoutService.LayoutInitialized} {Services.LayoutService.LayoutManager->InitState}");
+        Services.Log.Debug($"Animating {contentId:X}: {model.AnimationType} {model.EmoteId} {model.FaceId} {model.CPose} {model.SkipIntro}");
         SetupCharacterAnimations(character, contentId);
         ResetCharacterAnimationState(character);
         ClearPoseQueue();
