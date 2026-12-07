@@ -43,7 +43,7 @@ public unsafe partial class LobbyService
     private readonly delegate* unmanaged<EmoteController*, byte, byte, void> stopEmote = null!;
     // TODO: Swap with CS one, once it's merged 
     [Signature("E8 ?? ?? ?? ?? 66 89 7B ?? EB")]
-    private readonly delegate* unmanaged<EmoteController*, EmoteController.PoseType, byte, EmoteController.PlayEmoteOption*, void> setPose = null!;
+    private readonly delegate* unmanaged<EmoteController*, int, byte, EmoteController.PlayEmoteOption*, void> setPose = null!;
 
     private Hook<TimelineContainer.Delegates.PlayActionTimeline> playActionTimelineHook = null!;
     private Hook<CharacterFinalizerDelegate> characterFinalizerHook = null!;
@@ -122,7 +122,7 @@ public unsafe partial class LobbyService
         queuedPoseDelay -= Services.Framework.UpdateDelta.TotalSeconds;
         if (queuedPoseDelay > 0) return;
         ClearPoseQueue();
-        setPose(&CurrentCharacter->EmoteController, queuedPoseType, queuedPoseId, null);
+        setPose(&CurrentCharacter->EmoteController, (int)queuedPoseType, queuedPoseId, null);
     }
 
     public void Animate() => Animate(CurrentCharacter, CurrentContentId, characterSelectLocationModel);
@@ -184,7 +184,7 @@ public unsafe partial class LobbyService
             using var skipIntro = SkipAnimationIntro(model.SkipIntro);
             var options = new EmoteController.PlayEmoteOption();
             character->EmoteController.PlayEmote(poseId.Value, &options);
-            setPose(&character->EmoteController, poseType!.Value, model.CPose, null);
+            setPose(&character->EmoteController, (int)poseType!.Value, model.CPose, null);
             // updateCharacterAnimations(character);
         }
         else if (model.AnimationType == AnimationType.Emote)
