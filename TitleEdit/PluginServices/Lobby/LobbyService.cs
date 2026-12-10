@@ -1,16 +1,14 @@
+using System;
+using System.Numerics;
 using Dalamud.Hooking;
 using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Plugin.Services;
-using Dalamud.Utility;
+using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.System.Framework;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using System;
-using System.Numerics;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using TitleEdit.Data.BGM;
 using TitleEdit.Data.Layout;
 using TitleEdit.Data.Lobby;
-using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
 
 namespace TitleEdit.PluginServices.Lobby
@@ -344,7 +342,7 @@ namespace TitleEdit.PluginServices.Lobby
                 CurrentContentId != 0 &&
                 (
                     CurrentContentId == contentId ||
-                    Services.ConfigurationService.GetCharacterDisplayOverride(CurrentContentId) == null
+                    (Services.ConfigurationService.GetCharacterDisplayOverride(CurrentContentId) == null && contentId == null)
                 )
                )
             {
@@ -358,7 +356,7 @@ namespace TitleEdit.PluginServices.Lobby
                 CurrentContentId != 0 &&
                 (
                     CurrentContentId == contentId ||
-                    Services.ConfigurationService.GetCharacterAnimationOverride(CurrentContentId) == null
+                    (Services.ConfigurationService.GetCharacterAnimationOverride(CurrentContentId) == null && contentId == null)
                 )
                )
             {

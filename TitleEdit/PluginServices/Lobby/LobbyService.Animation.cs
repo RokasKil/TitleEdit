@@ -9,6 +9,7 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Physics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.Interop;
 using Lumina.Excel.Sheets.Experimental;
+using TitleEdit.Data.Character;
 using TitleEdit.Data.Lobby;
 using TitleEdit.Data.Persistence;
 using TitleEdit.Utility;
@@ -44,6 +45,9 @@ public unsafe partial class LobbyService
     // TODO: Swap with CS one, once it's merged 
     [Signature("E8 ?? ?? ?? ?? 66 89 7B ?? EB")]
     private readonly delegate* unmanaged<EmoteController*, int, byte, EmoteController.PlayEmoteOption*, void> setPose = null!;
+    // not sure what the pointer does, maybe the target object when in gameobject mode
+    [Signature("E8 ?? ?? ?? ?? 8B D7 48 8D 8B")]
+    private readonly delegate* unmanaged<CharacterLookAtController*, CharacterLookAtTargetParamExpanded*, int, IntPtr, byte> setLookAt = null!;
 
     private Hook<TimelineContainer.Delegates.PlayActionTimeline> playActionTimelineHook = null!;
     private Hook<CharacterFinalizerDelegate> characterFinalizerHook = null!;
@@ -75,6 +79,9 @@ public unsafe partial class LobbyService
     private bool preventNextFadeIn = true;
     private bool preventFadeIn = true;
 
+    // Checked every frame to set LookAt data for the character
+    private LookAtCameraType lookAtCameraType = LookAtCameraType.None;
+
     private void HookAnimation()
     {
         // allows us to prevent intro part of a looping animation from playing
@@ -90,6 +97,8 @@ public unsafe partial class LobbyService
 
     private AnimationModel GetAnimationModel(ulong contentId, LocationModel model)
     {
+        if (liveEditCharacterSelectLoaded)
+            return model.Animation;
         var characterAnimationOverride = Services.ConfigurationService.GetCharacterAnimationOverride(contentId);
         var globalAnimationOverride = Services.ConfigurationService.Animation;
         return characterAnimationOverride ??
@@ -108,6 +117,23 @@ public unsafe partial class LobbyService
             var timeline = CurrentCharacter->Timeline.TimelineSequencer.GetSchedulerTimeline(BaseTimelineSlot);
             if (timeline != null && timeline->CurrentTimestamp != 0)
                 CurrentCharacter->SetVisibility(0);
+        }
+
+        if (CurrentCharacter != null)
+        {
+            var groupId = lookAtCameraType switch
+            {
+                LookAtCameraType.None => -1,
+                LookAtCameraType.Head => -1, // all
+                LookAtCameraType.Eyes => 2, // eyes only
+                _ => throw new ArgumentOutOfRangeException() // here so the compiler shuts up
+            };
+            var lookAtParam = new CharacterLookAtTargetParamExpanded
+            {
+                Type = lookAtCameraType == LookAtCameraType.None ? CharacterLookAtTargetParam.TargetInfoType.None : CharacterLookAtTargetParam.TargetInfoType.Unk3,
+                TargetPosition = Services.CameraService.LobbyCamera->LobbyCamera.Camera.SceneCamera.Position
+            };
+            setLookAt(&CurrentCharacter->LookAt.Controller, &lookAtParam, groupId, IntPtr.Zero);
         }
 
         if (contentIdToPose == null) return;
@@ -135,6 +161,7 @@ public unsafe partial class LobbyService
         Services.Log.Debug($"Animating {contentId:X}: {model.AnimationType} {model.EmoteId} {model.FaceId} {model.CPose} {model.SkipIntro}");
         SetupCharacterAnimations(character, contentId);
         ResetCharacterAnimationState(character);
+        lookAtCameraType = model.LookAtCameraType;
         if (hideOnNextAnimation)
         {
             CurrentCharacter->SetVisibility(1);
@@ -230,6 +257,11 @@ public unsafe partial class LobbyService
         character->Timeline.BaseOverride = 0;
         stopEmote(&character->EmoteController, 0, 0);
         setWeaponDrawnState(&character->Timeline, 0, 0);
+        var lookAtParam = new CharacterLookAtTargetParamExpanded
+        {
+            Type = CharacterLookAtTargetParam.TargetInfoType.None
+        };
+        setLookAt(&character->LookAt.Controller, &lookAtParam, -1, IntPtr.Zero);
         updateCharacterAnimations(character);
     }
 

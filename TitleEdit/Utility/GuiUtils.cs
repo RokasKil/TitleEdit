@@ -400,8 +400,8 @@ namespace TitleEdit.Utility
         {
             if (model.AnimationType == AnimationType.Unspecified)
                 return 1;
-            // type select and face override
-            int count = 2;
+            // type select, face override and face camera mode
+            int count = 3;
 
             var poseType = Services.EmoteService.GetPoseType(model);
             // pose select
@@ -480,7 +480,7 @@ namespace TitleEdit.Utility
                 using var indent = ImRaii.PushIndent();
                 using var width = ImRaii.ItemWidth(16f * ImGui.GetFontSize() - ImGui.GetStyle().IndentSpacing);
 
-                changed |= FilterCombo("Expression override", emoteSheet.GetRowOrDefault(model.FaceId)?.Name.ToString() ?? $"Unknown emote {model.FaceId}", () =>
+                changed |= FilterCombo("Expression override", model.FaceId == 0 ? "None" : (emoteSheet.GetRowOrDefault(model.FaceId)?.Name.ToString() ?? $"Unknown emote {model.FaceId}"), () =>
                 {
                     bool comboChanged = false;
                     if (FilterSelectable("None", model.FaceId == 0))
@@ -502,6 +502,8 @@ namespace TitleEdit.Utility
 
                     return comboChanged;
                 });
+
+                changed |= Combo("Face camera mode", ref model.LookAtCameraType);
 
                 var poseType = Services.EmoteService.GetPoseType(model);
                 if (poseType != null)

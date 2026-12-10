@@ -8,6 +8,7 @@ public struct AnimationModel
     public bool SkipIntro = false;
     public bool DisablePhysics = false;
     public byte CPose = 0;
+    public LookAtCameraType LookAtCameraType = LookAtCameraType.None;
 
     public AnimationModel()
     {
