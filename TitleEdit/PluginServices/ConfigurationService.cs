@@ -123,6 +123,7 @@ public class ConfigurationService
 
     public void Save()
     {
+        Services.Log.Verbose("Saving configuration");
         FilesystemUtil.WriteAllTextSafe(filePath, JsonConvert.SerializeObject(this, Formatting.Indented));
     }
 

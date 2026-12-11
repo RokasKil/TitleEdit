@@ -146,6 +146,7 @@ namespace TitleEdit.Windows.Tabs
                         if (GuiUtils.DrawAnimationControls("Emote", ref animationModel, true))
                         {
                             Services.ConfigurationService.CharacterOverrides[i] = new(entry.Key, (entry.Value.Item1, animationModel));
+                            Services.ConfigurationService.Save();
                             Services.LobbyService.AttemptReloadAnimationForCharacter(entry.Key);
                         }
 
